@@ -1,0 +1,98 @@
+# Ticketing App
+
+Event ticket booking platform with a live seat map (MERN stack).
+
+- `client/` – React (Vite)
+- `server/` – Node + Express + MongoDB (uses its own database, `ticketing`)
+
+## Features
+
+- Browse and search upcoming events
+- Two kinds of events:
+  - **Seat map** (theatre, hall): people pick exact seats on a live map
+  - **Capacity only** (concert, standing): no seats, people choose how many tickets
+- Event cover images and categories (Music, Comedy, Theatre, Sports, Workshop, Festival); filter by category, date and ticket type
+- Up to 10 tickets per booking; seats and capacity can never be oversold, even when many people book at once
+- Checkout with a 10-minute hold: choosing seats reserves them while you fill in the attendee details.
+  Unfinished checkouts expire and the seats go back on sale (the server sweeps every 15 seconds)
+- E-tickets with a QR code, printable or saved as PDF. The code is signed with `JWT_SECRET`, so it can't be faked
+- Check-in page for organizers: scan a ticket (phone camera, or any scanner that types the code) and each ticket gets in only once
+- My tickets: see, open and cancel your bookings (seats/tickets go back on sale)
+- Organizer dashboard: create events and track sales
+- Payment is not built in yet: confirming a booking reserves it and the attendee pays at the venue
+- Organizer access is approved by the site admin (see below)
+
+## Roles
+
+| Role | Can do |
+| --- | --- |
+| user | Book and cancel tickets. Can apply to become an organizer. |
+| organizer | Everything a user can, plus create events. |
+| admin | Approve or reject organizer applications. |
+
+### How someone becomes an organizer
+
+1. They sign up and choose **I organize events** (or later click **Become an organizer**),
+   then fill in their organization, phone and what events they run.
+2. The admin opens the **Admin** page, reviews the application and clicks **Approve**
+   or **Reject** (with an optional note the applicant will see).
+3. Once approved, the applicant gets the **Organizer** dashboard straight away.
+   If rejected, they see the reason and can apply again.
+
+### Making yourself the admin (one time)
+
+Sign up on the website with your own email, then in the `server` folder run:
+
+```
+npm run make-admin -- you@example.com
+```
+
+Log out and back in (or refresh) and you'll see the **Admin** link.
+
+## Setup
+
+1. Server config: copy `server/.env.example` to `server/.env` and fill in
+   `MONGO_URI` and `JWT_SECRET`.
+2. Install dependencies:
+
+   ```
+   cd server && npm install
+   cd ../client && npm install
+   ```
+
+## Run (two terminals)
+
+```
+cd server
+npm run dev        # API on http://localhost:5000
+```
+
+```
+cd client
+npm run dev        # app on http://localhost:5173
+```
+
+The client forwards `/api` requests to `http://localhost:5000`
+(set `API_URL` to point it elsewhere).
+
+## API
+
+| Method | Path | Auth | What it does |
+| --- | --- | --- | --- |
+| POST | `/api/auth/register` | – | Sign up (add `applyAsOrganizer`, `organization`, `phone`, `message` to apply) |
+| POST | `/api/auth/login` | – | Log in, returns a JWT |
+| GET | `/api/auth/me` | user | Current user, incl. organizer application status |
+| POST | `/api/auth/organizer-request` | user | Apply to be an organizer `{ organization, phone, message }` |
+| GET | `/api/admin/organizer-requests?status=pending` | admin | List applications (`pending`/`approved`/`rejected`) |
+| PATCH | `/api/admin/organizer-requests/:userId` | admin | `{ action: "approve" \| "reject", note }` |
+| GET | `/api/events` | – | Upcoming events with tickets left |
+| GET | `/api/events/:id` | – | Event (+ all seats for a seat-map event) |
+| POST | `/api/events` | organizer | Create event: `seatingType: "seated"` with `rows`, `seatsPerRow`, or `"general"` with `capacity`; optional `category`, `imageUrl` |
+| GET | `/api/events/organizer/mine` | organizer | Your events with sales |
+| POST | `/api/bookings` | user | Start checkout: holds `{ eventId, seatIds }` (seat map) or `{ eventId, quantity }` (capacity) for 10 minutes |
+| GET | `/api/bookings/my` | user | Your bookings (confirmed, cancelled, and checkouts still in progress) |
+| GET | `/api/bookings/:id` | user | One of your bookings; includes `ticketToken` (the QR code value) once confirmed |
+| POST | `/api/bookings/:id/confirm` | user | Finish checkout `{ name, email, phone }`; `410` if the hold ran out |
+| PATCH | `/api/bookings/:id/release` | user | Give up a hold (seats go back on sale) |
+| PATCH | `/api/bookings/:id/cancel` | user | Cancel a confirmed booking |
+| POST | `/api/bookings/check-in` | organizer | Scan a ticket `{ token }`; each ticket checks in only once |
