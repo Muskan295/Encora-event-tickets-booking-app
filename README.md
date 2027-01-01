@@ -19,8 +19,26 @@ Event ticket booking platform with a live seat map (MERN stack).
 - Check-in page for organizers: scan a ticket (phone camera, or any scanner that types the code) and each ticket gets in only once
 - My tickets: see, open and cancel your bookings (seats/tickets go back on sale)
 - Organizer dashboard: create events and track sales
-- Payment is not built in yet: confirming a booking reserves it and the attendee pays at the venue
+- Online payment (currently a **demo gateway**, no real money; see "Payments" below). Free events skip payment.
+  Cancelling a paid booking refunds it automatically; a payment that finishes after the 10-minute hold ran out is refunded too
 - Organizer access is approved by the site admin (see below)
+
+## Payments
+
+`PAYMENT_PROVIDER` in `server/.env` picks the gateway. Right now only `mock` exists (the default):
+a demo popup where you choose UPI / Card / Netbanking and click Pay, or "Simulate a failed payment".
+It never asks for real card or UPI details.
+
+The demo follows Razorpay's real flow, so switching later is small:
+
+1. Server creates an **order** (amount in paise) for the held booking.
+2. The buyer pays in the gateway popup, which returns `orderId`, `paymentId` and a **signature**.
+3. Server checks the signature (HMAC of `orderId|paymentId`) and only then confirms the booking.
+   Forged or made-up payments are rejected.
+
+To switch to Razorpay: add `server/payments/razorpay.js` with `createOrder`, `verifySignature` and `refund`
+(using the `razorpay` npm package), put `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` in `.env`, set
+`PAYMENT_PROVIDER=razorpay`, and open Razorpay's checkout popup in `Checkout.jsx` instead of `MockPaymentModal`.
 
 ## Roles
 
@@ -92,7 +110,11 @@ The client forwards `/api` requests to `http://localhost:5000`
 | POST | `/api/bookings` | user | Start checkout: holds `{ eventId, seatIds }` (seat map) or `{ eventId, quantity }` (capacity) for 10 minutes |
 | GET | `/api/bookings/my` | user | Your bookings (confirmed, cancelled, and checkouts still in progress) |
 | GET | `/api/bookings/:id` | user | One of your bookings; includes `ticketToken` (the QR code value) once confirmed |
-| POST | `/api/bookings/:id/confirm` | user | Finish checkout `{ name, email, phone }`; `410` if the hold ran out |
+| POST | `/api/bookings/:id/pay` | user | Attendee details `{ name, email, phone }` → payment order `{ provider, orderId, amount }`; free events are confirmed right away (`{ free: true }`); `410` if the hold ran out |
+| POST | `/api/bookings/:id/pay/verify` | user | `{ orderId, paymentId, signature }` from the gateway → confirms the booking; `410` + automatic refund if the hold ran out first |
+| POST | `/api/bookings/:id/pay/failed` | user | `{ orderId, reason }`: record a failed attempt (seats stay held) |
+| POST | `/api/bookings/:id/confirm` | user | Free bookings only (`402` for paid ones) |
+| POST | `/api/payments/mock/:orderId` | user | Demo gateway only: `{ outcome: "success" \| "fail", method }` |
 | PATCH | `/api/bookings/:id/release` | user | Give up a hold (seats go back on sale) |
-| PATCH | `/api/bookings/:id/cancel` | user | Cancel a confirmed booking |
+| PATCH | `/api/bookings/:id/cancel` | user | Cancel a confirmed booking; paid bookings are refunded (`refund` in the response) |
 | POST | `/api/bookings/check-in` | organizer | Scan a ticket `{ token }`; each ticket checks in only once |

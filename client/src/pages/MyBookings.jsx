@@ -8,16 +8,26 @@ export default function MyBookings() {
   const [bookings, setBookings] = useState(null);
   const [error, setError] = useState("");
   const [cancelling, setCancelling] = useState(null);
+  const [notice, setNotice] = useState("");
 
   const load = () => api("/bookings/my").then(setBookings).catch((e) => setError(e.message));
   useEffect(() => { load(); }, []);
 
   const cancel = async (b) => {
-    if (!window.confirm(`Cancel your booking for ${b.event?.title}? Your seats will go back on sale.`)) return;
+    const paidOnline = b.payment?.status === "paid";
+    const question = `Cancel your booking for ${b.event?.title}? Your seats will go back on sale.` +
+      (paidOnline ? ` ${formatPrice(b.total)} will be refunded to your original payment method.` : "");
+    if (!window.confirm(question)) return;
     setCancelling(b._id);
     setError("");
+    setNotice("");
     try {
-      await api(`/bookings/${b._id}/cancel`, { method: "PATCH" });
+      const res = await api(`/bookings/${b._id}/cancel`, { method: "PATCH" });
+      if (res.refund) {
+        setNotice(res.refund.ok
+          ? `Booking cancelled. ${formatPrice(res.refund.amount)} has been refunded.`
+          : "Booking cancelled. The refund didn't go through automatically; we'll process it manually.");
+      }
       await load();
     } catch (e) {
       setError(e.message);
@@ -37,6 +47,7 @@ export default function MyBookings() {
         )}
       </div>
       {error && <div className="alert alert-error">{error}</div>}
+      {notice && <div className="alert alert-success" role="status">{notice}</div>}
       {bookings?.length === 0 && (
         <div className="empty">
           <h3>No tickets yet</h3>
@@ -79,7 +90,7 @@ export default function MyBookings() {
               }
             >
               {cancelled ? (
-                <span className="stamp">Cancelled</span>
+                <span className="stamp">{b.payment?.status === "refunded" ? "Cancelled · Refunded" : "Cancelled"}</span>
               ) : (
                 <span className={`status badge badge-${held ? "held" : past || b.checkedInAt ? "past" : "ok"}`}>
                   {held ? "Not finished" : b.checkedInAt ? "Checked in" : past ? "Attended" : "Confirmed"}

@@ -56,7 +56,10 @@ export default function TicketView() {
                 <div><dt>Time</dt><dd>{formatTime(ev.date)}</dd></div>
                 <div className="wide"><dt>Venue</dt><dd>{ev.venue}</dd></div>
                 <div><dt>Name</dt><dd>{b.attendee?.name || "—"}</dd></div>
-                <div><dt>Price</dt><dd>{formatPrice(b.total)}</dd></div>
+                <div>
+                  <dt>{b.payment?.status === "refunded" ? "Refunded" : b.payment?.status === "paid" ? "Paid" : "Price"}</dt>
+                  <dd>{b.payment?.status === "free" ? "Free" : formatPrice(b.total)}</dd>
+                </div>
                 <div className="wide">
                   <dt>{seats.length ? (seats.length === 1 ? "Seat" : "Seats") : "Admission"}</dt>
                   <dd>{seats.length ? seats.join(", ") : `${b.quantity} × General admission`}</dd>
