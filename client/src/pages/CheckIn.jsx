@@ -81,7 +81,7 @@ export default function CheckIn() {
         <form onSubmit={(e) => { e.preventDefault(); check(token); }}>
           <label>
             Ticket code
-            <input ref={inputRef} value={token} onChange={(e) => setToken(e.target.value)} placeholder="AISLE-…" autoFocus spellCheck={false} />
+            <input ref={inputRef} value={token} onChange={(e) => setToken(e.target.value)} placeholder="TKT-…" autoFocus spellCheck={false} />
           </label>
           <button className="btn btn-primary btn-block" disabled={busy || !token.trim()}>{busy ? "Checking…" : "Check ticket"}</button>
         </form>

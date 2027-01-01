@@ -9,13 +9,16 @@ const HOLD_MINUTES = 10;
 const isId = (id) => mongoose.Types.ObjectId.isValid(id);
 
 // ---------------------------------------------------------------------------
-// Ticket QR codes: "AISLE-<bookingId>-<signature>". The signature is made with
+// Ticket QR codes: "TKT-<bookingId>-<signature>". The signature is made with
 // the server secret, so nobody can make up a valid ticket by guessing an id.
+// The prefix is deliberately not the site's brand name, so renaming the site
+// never breaks tickets people already have. "AISLE-" is still accepted for
+// tickets issued before the rename.
 const sign = (id) =>
   crypto.createHmac("sha256", process.env.JWT_SECRET).update(`ticket:${id}`).digest("base64url").slice(0, 20);
-const ticketToken = (id) => `AISLE-${id}-${sign(id)}`;
+const ticketToken = (id) => `TKT-${id}-${sign(id)}`;
 function readToken(token) {
-  const m = /^AISLE-([a-f0-9]{24})-([A-Za-z0-9_-]{20})$/.exec(String(token || "").trim());
+  const m = /^(?:TKT|AISLE)-([a-f0-9]{24})-([A-Za-z0-9_-]{20})$/.exec(String(token || "").trim());
   if (!m) return null;
   const expected = Buffer.from(sign(m[1]));
   const given = Buffer.from(m[2]);

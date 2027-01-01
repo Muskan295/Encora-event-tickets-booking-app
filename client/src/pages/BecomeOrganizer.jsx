@@ -79,7 +79,7 @@ export default function BecomeOrganizer() {
   return (
     <div className="page narrow">
       <form className="card" onSubmit={submit}>
-        <h1>Host events on Aisle</h1>
+        <h1>Host events on Encora</h1>
         {req.status === "rejected" ? (
           <div className="alert alert-error">
             Your last application was not approved.
