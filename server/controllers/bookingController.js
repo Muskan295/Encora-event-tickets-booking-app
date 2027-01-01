@@ -3,6 +3,8 @@ const mongoose = require("mongoose");
 const Booking = require("../models/Booking");
 const Event = require("../models/Event");
 const Seat = require("../models/Seat");
+const Payment = require("../models/Payment");
+const { refundPayment } = require("./paymentController");
 
 const MAX_PER_BOOKING = 10;
 const HOLD_MINUTES = 10;
@@ -197,8 +199,15 @@ exports.getBooking = async (req, res) => {
 };
 
 // POST /api/bookings/:id/confirm - finish checkout { name, email, phone }
+// Only for free bookings; paid ones go through POST /:id/pay (see paymentController)
 exports.confirmBooking = async (req, res) => {
   try {
+    if (isId(req.params.id)) {
+      const b = await Booking.findOne({ _id: req.params.id, user: req.user.id }).select("total status");
+      if (b && b.status === "held" && b.total > 0) {
+        return res.status(402).json({ msg: "Please pay to confirm this booking" });
+      }
+    }
     const name = String(req.body.name || "").trim().slice(0, 100);
     const email = String(req.body.email || "").trim().slice(0, 200);
     const phone = String(req.body.phone || "").trim().slice(0, 30);
@@ -210,7 +219,7 @@ exports.confirmBooking = async (req, res) => {
     // ATOMIC: only a hold that is still yours and still valid can be confirmed
     const confirmed = await Booking.findOneAndUpdate(
       { _id: req.params.id, user: req.user.id, status: "held", expiresAt: { $gt: new Date() } },
-      { status: "confirmed", confirmedAt: new Date(), attendee: { name, email, phone }, $unset: { expiresAt: 1 } },
+      { status: "confirmed", confirmedAt: new Date(), attendee: { name, email, phone }, "payment.status": "free", $unset: { expiresAt: 1 } },
       { new: true }
     );
     if (!confirmed) {
@@ -280,7 +289,22 @@ exports.cancelBooking = async (req, res) => {
     if (!cancelled) return res.status(400).json({ msg: "This booking can't be cancelled" });
 
     await freeBooking(booking);
-    res.json(cancelled);
+
+    // Paid online? Give the money back.
+    let refund = null;
+    const payment = await Payment.findOne({ booking: booking._id, status: "paid" });
+    if (payment) {
+      refund = await refundPayment(payment);
+      await Booking.updateOne(
+        { _id: booking._id },
+        refund.ok
+          ? { "payment.status": "refunded", "payment.refundId": refund.refundId, "payment.refundedAt": new Date() }
+          : { "payment.status": "refund_failed" }
+      );
+    }
+
+    const fresh = await Booking.findById(booking._id).lean();
+    res.json({ ...fresh, refund });
   } catch (err) {
     res.status(500).json({ msg: "Server error", error: err.message });
   }

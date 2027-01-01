@@ -5,6 +5,7 @@ import { useAuth } from "../auth.jsx";
 import Cover from "../components/Cover.jsx";
 import Icon from "../components/Icon.jsx";
 import Ticket, { Skeletons } from "../components/Ticket.jsx";
+import MockPaymentModal from "../components/MockPaymentModal.jsx";
 
 const seatSort = (a, b) => a.localeCompare(b, undefined, { numeric: true });
 
@@ -17,6 +18,8 @@ export default function Checkout() {
   const [form, setForm] = useState({ name: user?.name || "", email: user?.email || "", phone: "" });
   const [busy, setBusy] = useState(false);
   const [left, setLeft] = useState(null); // ms until the hold runs out
+  const [order, setOrder] = useState(null);       // open payment order -> shows the payment popup
+  const [expiredMsg, setExpiredMsg] = useState(""); // e.g. "We've refunded ₹499"
   const offset = useRef(0);                // server clock minus our clock
 
   useEffect(() => {
@@ -41,18 +44,52 @@ export default function Checkout() {
   const expired = booking && (booking.status === "expired" || (booking.status === "held" && left === 0));
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
+  const showExpired = (msg = "") => {
+    setOrder(null);
+    setExpiredMsg(msg);
+    setBooking((b) => ({ ...b, status: "expired" }));
+  };
+
+  // Step 1: save attendee details and open a payment order (free events confirm right away)
   const confirm = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const done = await api(`/bookings/${id}/confirm`, { method: "POST", body: form });
-      navigate(`/tickets/${done._id}?new=1`, { replace: true });
+      const res = await api(`/bookings/${id}/pay`, { method: "POST", body: form });
+      if (res.free) return navigate(`/tickets/${res.bookingId}?new=1`, { replace: true });
+      setOrder(res);
     } catch (err) {
-      if (err.status === 410) setBooking((b) => ({ ...b, status: "expired" }));
+      if (err.status === 410) showExpired();
       else setError(err.message);
       setBusy(false);
     }
+  };
+
+  // Step 2: the gateway says it's paid; the server checks the signature and confirms
+  const paid = async ({ orderId, paymentId, signature }) => {
+    try {
+      await api(`/bookings/${id}/pay/verify`, { method: "POST", body: { orderId, paymentId, signature } });
+      navigate(`/tickets/${id}?new=1`, { replace: true });
+    } catch (err) {
+      if (err.status === 410) return showExpired(err.message);
+      setOrder(null);
+      setBusy(false);
+      setError(err.message);
+    }
+  };
+
+  const failed = async (reason) => {
+    const o = order;
+    setOrder(null);
+    setBusy(false);
+    setError(`Payment failed: ${reason}. Your tickets are still held, so you can try again.`);
+    await api(`/bookings/${id}/pay/failed`, { method: "POST", body: { orderId: o?.orderId, reason } }).catch(() => {});
+  };
+
+  const closePayment = () => {
+    setOrder(null);
+    setBusy(false);
   };
 
   const changeSeats = async () => {
@@ -78,10 +115,12 @@ export default function Checkout() {
         <div className="card status-card">
           <div className="status-icon wait"><Icon name="hourglass" /></div>
           <h1>Your hold ran out</h1>
-          <p className="muted">
-            We kept your {booking.quantity === 1 ? "ticket" : "tickets"} for 10 minutes, then put them back on sale
-            so others could book. They may still be free.
-          </p>
+          {expiredMsg ? <p className="muted">{expiredMsg}</p> : (
+            <p className="muted">
+              We kept your {booking.quantity === 1 ? "ticket" : "tickets"} for 10 minutes, then put them back on sale
+              so others could book. They may still be free.
+            </p>
+          )}
           {ev && <Link to={`/events/${ev._id}`} className="btn btn-dark">Pick seats again</Link>}
         </div>
       </div>
@@ -122,10 +161,14 @@ export default function Checkout() {
           </div>
           <div className="pay-note">
             <Icon name="ticket" />
-            <p>Online payment isn't switched on yet. Confirming reserves your tickets, and you pay {formatPrice(booking.total)} at the venue.</p>
+            <p>
+              {booking.total > 0
+                ? "You'll pay securely in the next step. If anything goes wrong, your tickets stay held until the timer runs out."
+                : "These tickets are free, so there's nothing to pay."}
+            </p>
           </div>
           <button className="btn btn-primary btn-lg btn-block" disabled={busy}>
-            {busy ? "Confirming…" : `Confirm booking`}
+            {busy ? (order ? "Waiting for payment…" : "Please wait…") : booking.total > 0 ? `Pay ${formatPrice(booking.total)}` : "Confirm booking"}
           </button>
           <button type="button" className="btn btn-ghost btn-block btn-sm" onClick={changeSeats} disabled={busy}>
             {seats.length ? "Change seats" : "Change tickets"}
@@ -162,6 +205,16 @@ export default function Checkout() {
           </div>
         </Ticket>
       </div>
+
+      {order?.provider === "mock" && (
+        <MockPaymentModal
+          order={order}
+          title={ev?.title || "Tickets"}
+          onSuccess={paid}
+          onFailure={failed}
+          onClose={closePayment}
+        />
+      )}
     </div>
   );
 }

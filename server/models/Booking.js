@@ -15,6 +15,17 @@ const bookingSchema = new mongoose.Schema(
     confirmedAt: Date,
     attendee: { name: String, email: String, phone: String },
     checkedInAt: Date,      // set when the QR code is scanned at the door
+
+    // Summary of how this booking was paid (details of each attempt are in Payment)
+    payment: {
+      status: { type: String, enum: ["unpaid", "free", "paid", "refunded", "refund_failed"], default: "unpaid" },
+      provider: String,
+      paymentId: String,
+      method: String,
+      paidAt: Date,
+      refundId: String,
+      refundedAt: Date,
+    },
   },
   { timestamps: true }
 );
