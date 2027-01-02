@@ -21,6 +21,9 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true }, // stored hashed
     role: { type: String, enum: ["user", "organizer", "admin"], default: "user" },
     organizerRequest: { type: organizerRequestSchema, default: () => ({}) },
+    // Saved in Settings: phone fills in checkout, city puts local events first
+    phone: { type: String, trim: true },
+    city: { type: String, trim: true },
 
     // New accounts start at false and must click the link in their email.
     // No default on purpose: accounts made before this existed have no value

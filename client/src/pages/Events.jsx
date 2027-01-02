@@ -7,6 +7,8 @@ import HomeHero from "../components/HomeHero.jsx";
 import Icon from "../components/Icon.jsx";
 import { Skeletons } from "../components/Ticket.jsx";
 import usePageTitle from "../usePageTitle.js";
+import { useAuth } from "../auth.jsx";
+import { inCity } from "../cities.js";
 
 const WHEN = [
   ["any", "Any date"],
@@ -32,6 +34,8 @@ function matchesWhen(date, when) {
 
 export default function Events() {
   usePageTitle(null);
+  const { user } = useAuth();
+  const city = user?.city || "";
   const [events, setEvents] = useState(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -61,6 +65,9 @@ export default function Events() {
     return [...list].sort(by);
   }, [events, query, when, kind, category, sort]);
 
+  const local = useMemo(() => (city ? (events || []).filter((e) => inCity(e.venue, city)) : [])
+    .sort((a, b) => new Date(a.date) - new Date(b.date)), [events, city]);
+
   const weekend = useMemo(() => (events || []).filter((e) => matchesWhen(e.date, "weekend"))
     .sort((a, b) => new Date(a.date) - new Date(b.date)), [events]);
 
@@ -88,6 +95,22 @@ export default function Events() {
             </nav>
           )}
         </div>
+
+        {!filtered && city && events && (local.length ? (
+          <section className="rail" aria-labelledby="local-h">
+            <div className="section-title">
+              <h2 id="local-h">Coming up in {city}</h2>
+              <Link to="/settings" className="link-btn">Change city</Link>
+            </div>
+            <div className="rail-track">
+              {local.slice(0, 8).map((ev) => <EventTicket key={ev._id} ev={ev} size="poster-sm" />)}
+            </div>
+          </section>
+        ) : (
+          <p className="city-note">
+            Nothing coming up in {city} yet, so here's everything else. <Link to="/settings">Change city</Link>
+          </p>
+        ))}
 
         {!filtered && weekend.length >= 2 && (
           <section className="rail" aria-labelledby="weekend-h">

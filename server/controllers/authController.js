@@ -36,6 +36,8 @@ const publicUser = (u) => ({
   email: u.email,
   role: u.role,
   emailVerified: u.emailVerified !== false,
+  phone: u.phone || "",
+  city: u.city || "",
   organizerRequest: {
     status: u.organizerRequest?.status || "none",
     organization: u.organizerRequest?.organization,
@@ -336,12 +338,38 @@ exports.logoutAll = async (req, res) => {
   }
 };
 
-// PATCH /api/auth/me  (needs token)   body: { name }
+// PATCH /api/auth/me  (needs token)   body: any of { name, phone, city }
 exports.updateMe = async (req, res) => {
   try {
-    const name = str(req.body.name, 100);
-    if (!name) return res.status(400).json({ msg: "Please enter your name" });
-    const user = await User.findByIdAndUpdate(req.user.id, { name }, { returnDocument: "after" });
+    // Only the fields that were sent change. An empty phone or city clears it.
+    const set = {};
+    const unset = {};
+    if ("name" in req.body) {
+      const name = str(req.body.name, 100);
+      if (!name) return res.status(400).json({ msg: "Please enter your name" });
+      set.name = name;
+    }
+    if ("phone" in req.body) {
+      const phone = str(req.body.phone, 30);
+      const digits = phone.replace(/\D/g, "");
+      if (phone && (!/^\+?[\d\s()-]+$/.test(phone) || digits.length < 7 || digits.length > 15)) {
+        return res.status(400).json({ msg: "That phone number doesn't look right. Use digits, with a + for the country code if you like." });
+      }
+      if (phone) set.phone = phone; else unset.phone = 1;
+    }
+    if ("city" in req.body) {
+      const city = str(req.body.city, 60);
+      if (city && !/^[\p{L}][\p{L} .'-]*$/u.test(city)) {
+        return res.status(400).json({ msg: "Please enter just the city name, like Pune" });
+      }
+      if (city) set.city = city; else unset.city = 1;
+    }
+    const update = {};
+    if (Object.keys(set).length) update.$set = set;
+    if (Object.keys(unset).length) update.$unset = unset;
+    const user = Object.keys(update).length
+      ? await User.findByIdAndUpdate(req.user.id, update, { returnDocument: "after" })
+      : await User.findById(req.user.id);
     if (!user) return res.status(404).json({ msg: "User not found" });
     res.json(publicUser(user));
   } catch (err) {

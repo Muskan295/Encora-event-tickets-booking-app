@@ -37,7 +37,7 @@ export default function Navbar() {
           {user?.role === "admin" && <NavLink to="/admin">Admin</NavLink>}
           {user ? (
             <>
-              <NavLink to="/account" className="nav-user" title={`${user.email}: account settings`}>
+              <NavLink to="/settings" className="nav-user" title={`${user.email}: settings`}>
                 <span className="avatar" aria-hidden="true">{initials}</span>
                 {user.name.split(" ")[0]}
               </NavLink>
