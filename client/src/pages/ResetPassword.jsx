@@ -4,8 +4,10 @@ import { useAuth } from "../auth.jsx";
 import { api } from "../api.js";
 import Ticket from "../components/Ticket.jsx";
 import PasswordField, { passwordOk } from "../components/PasswordField.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 export default function ResetPassword() {
+  usePageTitle("Choose a new password");
   const [params] = useSearchParams();
   const token = params.get("token") || "";
   const { acceptAuth } = useAuth();

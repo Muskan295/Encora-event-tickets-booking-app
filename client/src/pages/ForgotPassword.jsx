@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import Ticket from "../components/Ticket.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 export default function ForgotPassword() {
+  usePageTitle("Reset your password");
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState("");
   const [error, setError] = useState("");

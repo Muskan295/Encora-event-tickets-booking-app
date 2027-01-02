@@ -1,10 +1,9 @@
-// A ticket with a notched edge and a lit stub.
+// A square mark with a poster-style "E", the same shape as the favicon.
 export default function Logo() {
   return (
-    <svg className="logo" viewBox="0 0 34 22" aria-hidden="true">
-      <path d="M2 2h30v6a3 3 0 0 0 0 6v6H2v-6a3 3 0 0 0 0-6Z" fill="currentColor" />
-      <path className="logo-fill" d="M23 2h9v6a3 3 0 0 0 0 6v6h-9Z" />
-      <path d="M23 4v14" stroke="var(--paper)" strokeWidth="1.4" strokeDasharray="2 2" />
+    <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="currentColor" />
+      <path className="logo-fill" d="M9 8h14v4H13.5v2.2H21v3.6h-7.5V20H23v4H9Z" />
     </svg>
   );
 }

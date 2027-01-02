@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, formatDate } from "../api.js";
 import { Skeletons } from "../components/Ticket.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 const TABS = [
   ["pending", "Waiting"],
@@ -9,6 +10,7 @@ const TABS = [
 ];
 
 export default function Admin() {
+  usePageTitle("Admin");
   const [tab, setTab] = useState("pending");
   const [list, setList] = useState(null);
   const [error, setError] = useState("");

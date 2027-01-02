@@ -5,10 +5,12 @@ import { api, bookingCode, formatDay, formatPrice, formatTime } from "../api.js"
 import Cover from "../components/Cover.jsx";
 import Icon from "../components/Icon.jsx";
 import { Skeletons } from "../components/Ticket.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 const seatSort = (a, b) => a.localeCompare(b, undefined, { numeric: true });
 
 export default function TicketView() {
+  usePageTitle("Your ticket");
   const { id } = useParams();
   const [params] = useSearchParams();
   const [b, setB] = useState(null);

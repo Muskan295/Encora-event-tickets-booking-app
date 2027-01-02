@@ -35,6 +35,8 @@ const eventSchema = new mongoose.Schema(
     cancelReason: String,
     // The organizer can pause ticket sales without cancelling the event
     salesOpen: { type: Boolean, default: true },
+    // Sample events added by scripts/seedDemo.js (so they can be removed again)
+    demo: Boolean,
   },
   { timestamps: true }
 );

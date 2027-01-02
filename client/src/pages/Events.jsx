@@ -1,20 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, CATEGORIES } from "../api.js";
+import { BRAND } from "../brand.js";
 import EventTicket from "../components/EventTicket.jsx";
+import HomeHero from "../components/HomeHero.jsx";
 import Icon from "../components/Icon.jsx";
-import Ticket, { Skeletons } from "../components/Ticket.jsx";
+import { Skeletons } from "../components/Ticket.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 const WHEN = [
   ["any", "Any date"],
-  ["week", "Next 7 days"],
   ["weekend", "This weekend"],
+  ["week", "Next 7 days"],
   ["month", "Next 30 days"],
-];
-const KIND = [
-  ["all", "All"],
-  ["seated", "Reserved seating"],
-  ["general", "General admission"],
 ];
 
 const DAY = 86400000;
@@ -33,6 +31,7 @@ function matchesWhen(date, when) {
 }
 
 export default function Events() {
+  usePageTitle(null);
   const [events, setEvents] = useState(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -62,113 +61,106 @@ export default function Events() {
     return [...list].sort(by);
   }, [events, query, when, kind, category, sort]);
 
-  const next = events?.filter((e) => e.available > 0).sort((a, b) => new Date(a.date) - new Date(b.date))[0];
+  const weekend = useMemo(() => (events || []).filter((e) => matchesWhen(e.date, "weekend"))
+    .sort((a, b) => new Date(a.date) - new Date(b.date)), [events]);
+
   const filtered = query || when !== "any" || kind !== "all" || category !== "all";
   const reset = () => { setQuery(""); setWhen("any"); setKind("all"); setCategory("all"); };
-  // Only offer categories that have events
   const usedCategories = CATEGORIES.filter((c) => events?.some((e) => (e.category || "Other") === c));
 
   return (
-    <div className="page">
-      <Ticket
-        className="hero"
-        stub={
-          next ? (
-            <div>
-              <p className="stub-label">Next up</p>
-              <div className="stub-month">{new Date(next.date).toLocaleString(undefined, { month: "long" })}</div>
-              <div className="stub-day num">{new Date(next.date).getDate()}</div>
-              <p className="stub-title"><Link to={`/events/${next._id}`}>{next.title}</Link></p>
-              <p className="stub-label">{next.venue}</p>
-            </div>
-          ) : (
-            <div>
-              <p className="stub-label">Admit one</p>
-              <div className="stub-day">{events ? "Soon" : ""}</div>
-            </div>
-          )
-        }
-      >
-        <h1>Pick an event. Pick your seat.</h1>
-        <p className="hero-lede">
-          Theatre, concerts and college fests. See the live seat map and choose exactly where you'll sit.
-        </p>
-        <div className="search-box" role="search">
-          <Icon name="search" />
-          <label className="visually-hidden" htmlFor="search">Search events</label>
-          <input
-            id="search"
-            type="search"
-            placeholder="Search by event, venue or artist"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-      </Ticket>
+    <>
+      {events ? <HomeHero events={events} /> : !error && <div className="hero-skeleton" />}
 
-      {usedCategories.length > 1 && (
-        <nav className="categories" aria-label="Categories">
-          {[["all", "Everything"], ...usedCategories.map((c) => [c, c])].map(([v, l]) => (
-            <button key={v} className="category" aria-pressed={category === v} onClick={() => setCategory(v)}>{l}</button>
-          ))}
-        </nav>
-      )}
-
-      <div className="filters">
-        <div className="pill-group" role="group" aria-label="When">
-          {WHEN.map(([v, l]) => (
-            <button key={v} className="pill" aria-pressed={when === v} onClick={() => setWhen(v)}>{l}</button>
-          ))}
-        </div>
-        <div className="pill-group" role="group" aria-label="Ticket type">
-          {KIND.map(([v, l]) => (
-            <button key={v} className="pill" aria-pressed={kind === v} onClick={() => setKind(v)}>{l}</button>
-          ))}
-        </div>
-        <label className="visually-hidden" htmlFor="sort">Sort events</label>
-        <select id="sort" value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="soonest">Soonest first</option>
-          <option value="cheapest">Lowest price</option>
-          <option value="popular">Selling fast</option>
-        </select>
-      </div>
-
-      {error && <div className="alert alert-error">{error}</div>}
-
-      {shown && shown.length === 0 ? (
-        <div className="empty">
-          {filtered ? (
-            <>
-              <h3>No events match these filters</h3>
-              <p>Try a different date or clear your search.</p>
-              <button className="btn btn-ghost" onClick={reset}>Clear filters</button>
-            </>
-          ) : (
-            <>
-              <h3>No upcoming events yet</h3>
-              <p>Organizers are setting things up. Want to host one yourself?</p>
-              <Link to="/become-organizer" className="btn btn-dark">Host an event</Link>
-            </>
+      <div className="page home">
+        <div className="finder">
+          <div className="search-box" role="search">
+            <Icon name="search" />
+            <label className="visually-hidden" htmlFor="search">Search events</label>
+            <input id="search" type="search" placeholder="Search events, artists or venues"
+              value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          {usedCategories.length > 1 && (
+            <nav className="categories" aria-label="Categories">
+              {[["all", "All events"], ...usedCategories.map((c) => [c, c])].map(([v, l]) => (
+                <button key={v} className="category" aria-pressed={category === v} onClick={() => setCategory(v)}>{l}</button>
+              ))}
+            </nav>
           )}
         </div>
-      ) : (
-        <div className="grid" aria-busy={!events && !error}>
-          {shown ? shown.map((ev) => <EventTicket key={ev._id} ev={ev} />) : !error && <Skeletons />}
-        </div>
-      )}
 
-      <section className="how" aria-label="How booking works">
-        {[
-          ["Find an event", "Search by name or venue, or filter by date and ticket type."],
-          ["Choose your seats", "The seat map updates live, so a seat you see as free is really free."],
-          ["Show your ticket", "Your tickets are saved under My tickets. Cancel any time before the event."],
-        ].map(([t, d], i) => (
-          <div key={t}>
-            <h3><span className="how-num">{i + 1}</span>{t}</h3>
-            <p>{d}</p>
+        {!filtered && weekend.length >= 2 && (
+          <section className="rail" aria-labelledby="weekend-h">
+            <div className="section-title">
+              <h2 id="weekend-h">This weekend</h2>
+              <button className="link-btn" onClick={() => setWhen("weekend")}>See all {weekend.length}</button>
+            </div>
+            <div className="rail-track">
+              {weekend.slice(0, 8).map((ev) => <EventTicket key={ev._id} ev={ev} size="poster-sm" />)}
+            </div>
+          </section>
+        )}
+
+        <section aria-labelledby="all-h">
+          <div className="section-title">
+            <h2 id="all-h">
+              {category !== "all" ? category : "All events"}
+              {shown && <span className="count num">{shown.length}</span>}
+            </h2>
+            <div className="filters">
+              <div className="pill-group" role="group" aria-label="When">
+                {WHEN.map(([v, l]) => (
+                  <button key={v} className="pill" aria-pressed={when === v} onClick={() => setWhen(v)}>{l}</button>
+                ))}
+              </div>
+              <label className="visually-hidden" htmlFor="kind">Ticket type</label>
+              <select id="kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+                <option value="all">Any seating</option>
+                <option value="seated">Pick your seat</option>
+                <option value="general">General admission</option>
+              </select>
+              <label className="visually-hidden" htmlFor="sort">Sort events</label>
+              <select id="sort" value={sort} onChange={(e) => setSort(e.target.value)}>
+                <option value="soonest">Soonest first</option>
+                <option value="cheapest">Lowest price</option>
+                <option value="popular">Selling fast</option>
+              </select>
+            </div>
           </div>
-        ))}
-      </section>
-    </div>
+
+          {error && <div className="alert alert-error">{error}</div>}
+
+          {shown && shown.length === 0 ? (
+            <div className="empty">
+              {filtered ? (
+                <>
+                  <h3>Nothing matches that</h3>
+                  <p>Try another date or category, or clear your search.</p>
+                  <button className="btn btn-ghost" onClick={reset}>Clear filters</button>
+                </>
+              ) : (
+                <>
+                  <h3>No upcoming events yet</h3>
+                  <p>New shows are added all the time. Running one yourself?</p>
+                  <Link to="/become-organizer" className="btn btn-dark">Sell tickets on {BRAND}</Link>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="grid" aria-busy={!events && !error}>
+              {shown ? shown.map((ev) => <EventTicket key={ev._id} ev={ev} />) : !error && <Skeletons count={8} />}
+            </div>
+          )}
+        </section>
+
+        <section className="host-band">
+          <div>
+            <h2>Running a show, a gig or a college fest?</h2>
+            <p>Publish it in minutes with a seat map or a simple ticket limit. Get paid online, scan tickets at the door, and see who's coming.</p>
+          </div>
+          <Link to="/become-organizer" className="btn btn-primary btn-lg">Sell tickets on {BRAND}</Link>
+        </section>
+      </div>
+    </>
   );
 }

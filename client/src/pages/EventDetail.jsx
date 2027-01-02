@@ -6,6 +6,7 @@ import Icon from "../components/Icon.jsx";
 import Ticket, { Skeletons } from "../components/Ticket.jsx";
 import { useAuth } from "../auth.jsx";
 import SeatMap from "../components/SeatMap.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 const MAX_TICKETS = 10;
 const REFRESH_MS = 8000; // keep availability live while someone is looking at it
@@ -23,6 +24,7 @@ export default function EventDetail() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  usePageTitle(event?.title || (error ? "Event not found" : "Event"));
 
   const load = useCallback(async () => {
     try {
@@ -61,7 +63,7 @@ export default function EventDetail() {
       </div>
     );
   }
-  if (!event) return <div className="page"><Skeletons count={1} /><br /><Skeletons count={1} tall /></div>;
+  if (!event) return <><div className="hero-skeleton" /><div className="page"><Skeletons count={1} tall /></div></>;
 
   const general = event.seatingType === "general";
   const isPast = new Date(event.date) < new Date();
@@ -112,10 +114,35 @@ export default function EventDetail() {
   const unit = general ? "tickets" : "seats";
 
   return (
-    <div className="page">
-      <Link to="/" className="back"><Icon name="back" /> All events</Link>
+    <>
+      <section className="event-hero">
+        <div className="event-hero-bg" aria-hidden="true"><Cover ev={event} showTitle={false} /></div>
+        <div className="event-hero-inner">
+          <Link to="/" className="back"><Icon name="back" /> All events</Link>
+          <Cover ev={event} className="event-poster" />
+          <div>
+            {cancelled ? <span className="stamp">Cancelled</span> : soldOut && <span className="stamp">Sold out</span>}
+            <h1 className="event-title">{event.title}</h1>
+            <ul className="event-facts">
+              <li><Icon name="calendar" />{formatDay(d)}, {formatTime(d)}</li>
+              <li><Icon name="pin" />{event.venue}</li>
+              <li><Icon name={general ? "users" : "seat"} />{general ? "General admission" : "Pick your seat"}</li>
+            </ul>
+            <div className="event-avail">
+              <strong>{event.price > 0 ? formatPrice(event.price) : "Free"}</strong>
+              <span>per ticket</span>
+              {!soldOut && !cancelled && (
+                <>
+                  <div className="meter" aria-hidden="true"><div style={{ width: `${soldPct}%` }} /></div>
+                  <span className="num">{event.available.toLocaleString()} of {event.totalTickets.toLocaleString()} {unit} left</span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
 
-      {event.imageUrl && <Cover ev={event} className="detail-cover" />}
+    <div className="page">
       {cancelled && (
         <div className="alert alert-error">
           The organizer has cancelled this event. Everyone who booked has been refunded and emailed.
@@ -124,37 +151,12 @@ export default function EventDetail() {
       )}
       {paused && <div className="alert alert-warn">Ticket sales are paused by the organizer right now. Check back soon.</div>}
 
-      <Ticket
-        className="detail-head"
-        stub={
-          soldOut ? (
-            <>
-              <span className="stub-big">0</span>
-              <p className="stub-label">{unit} left</p>
-            </>
-          ) : (
-            <>
-              <span className="stub-big num">{event.available.toLocaleString()}</span>
-              <p className="stub-label">of {event.totalTickets.toLocaleString()} {unit} left</p>
-              <div className="meter" aria-hidden="true"><div style={{ width: `${soldPct}%` }} /></div>
-              <p className="stub-label">{formatPrice(event.price)} each</p>
-            </>
-          )
-        }
-      >
-        {cancelled ? <span className="stamp">Cancelled</span> : soldOut && <span className="stamp">Sold out</span>}
-        <span className="tag">
-          <Icon name={general ? "users" : "seat"} />
-          {event.category && event.category !== "Other" ? `${event.category}, ` : ""}
-          {general ? "general admission" : "reserved seating"}
-        </span>
-        <h1 style={{ marginTop: 14 }}>{event.title}</h1>
-        <ul className="meta">
-          <li><Icon name="calendar" /><span>{formatDay(d)}, {formatTime(d)}</span></li>
-          <li><Icon name="pin" /><span>{event.venue}</span></li>
-        </ul>
-        {event.description && <p className="desc">{event.description}</p>}
-      </Ticket>
+      {event.description && (
+        <section className="about">
+          <h2>About this event</h2>
+          <p>{event.description}</p>
+        </section>
+      )}
 
       <div className="detail-layout">
         {general ? (
@@ -248,6 +250,7 @@ export default function EventDetail() {
         </Ticket>
       </div>
     </div>
+    </>
   );
 }
 

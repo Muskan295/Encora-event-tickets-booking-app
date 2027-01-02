@@ -4,6 +4,7 @@ import { api, apiDownload, CATEGORIES, formatDay, formatPrice, formatTime } from
 import Cover from "../components/Cover.jsx";
 import Icon from "../components/Icon.jsx";
 import { Skeletons } from "../components/Ticket.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 // "2030-01-01T14:30:00Z" -> "2030-01-01T20:00" in the browser's time, for <input type="datetime-local">
 const toLocalInput = (d) => {
@@ -15,6 +16,7 @@ const PAYMENT_LABEL = { paid: "Paid", free: "Free", refunded: "Refunded", refund
 
 // Manage one event: sales dashboard, edit, pause sales, attendee list, cancel
 export default function OrganizerEvent() {
+  usePageTitle("Manage event");
   const { id } = useParams();
   const [stats, setStats] = useState(null);
   const [attendees, setAttendees] = useState(null);
@@ -196,7 +198,7 @@ function AttendeeList({ ev, attendees }) {
         <input type="search" placeholder="Search name, email, phone, seat or booking code" value={q}
           onChange={(e) => setQ(e.target.value)} aria-label="Search attendees" />
         {cancelledCount > 0 && (
-          <label className="check">
+          <label className="check-label">
             <input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} />
             Show cancelled ({cancelledCount})
           </label>
