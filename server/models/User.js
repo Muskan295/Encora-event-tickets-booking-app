@@ -27,6 +27,10 @@ const userSchema = new mongoose.Schema(
     // and count as verified, so nobody who already signed up gets locked out.
     emailVerified: Boolean,
     passwordChangedAt: Date, // tokens issued before this stop working
+    tokensValidFrom: Date,   // set by "log out everywhere": same effect without a new password
+
+    // Wrong passwords in a row. After too many the account is locked for a while.
+    failedLogins: { count: { type: Number, default: 0 }, lockedUntil: Date },
 
     // One-time links. Only a SHA-256 hash of the token is stored, so someone
     // who reads the database still can't use a link.

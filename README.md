@@ -61,6 +61,22 @@ Accounts created before email confirmation existed count as confirmed, so nobody
 Links in emails are single-use and expire (confirm: 24 hours, reset: 30 minutes); only a hash of each
 link is stored. Resetting a password logs out every other device.
 
+## Account safety
+
+- **Passwords** need 8+ characters with a letter and a number, can't be a very common password,
+  and can't contain your name or email. (Older, shorter passwords still log in; the rules apply
+  when a password is set.)
+- **Wrong passwords:** after 5 in a row the account is locked for 15 minutes and the owner gets an
+  email. Resetting the password unlocks it straight away.
+- **Rate limits** per visitor: 20 logins per 15 minutes, 10 sign-ups an hour, 5 reset requests per
+  15 minutes, and 3 reset emails an hour to any one address. They're kept in memory, which is fine
+  for one server.
+- **Account page** (click your name): change your name, change your password, or log out of every
+  other device. Changing or resetting the password also logs out every other device.
+- Security headers (helmet). In production, only `CLIENT_URL` (or `CORS_ORIGIN`, comma-separated)
+  may call the API from a browser, and the server refuses to start if `JWT_SECRET` is shorter than 32 characters.
+- When hosting behind a proxy (Render, Railway...), set `TRUST_PROXY=1` so rate limits see each visitor's real IP.
+
 ## Roles
 
 | Role | Can do |
@@ -119,12 +135,15 @@ The client forwards `/api` requests to `http://localhost:5000`
 | Method | Path | Auth | What it does |
 | --- | --- | --- | --- |
 | POST | `/api/auth/register` | – | Sign up (add `applyAsOrganizer`, `organization`, `phone`, `message` to apply) |
-| POST | `/api/auth/login` | – | Log in, returns a JWT |
+| POST | `/api/auth/login` | – | Log in, returns a JWT (`423` while locked after 5 wrong passwords) |
 | GET | `/api/auth/me` | user | Current user, incl. organizer application status and `emailVerified` |
 | POST | `/api/auth/verify-email` | – | `{ token }` from the sign-up email; confirms the email |
 | POST | `/api/auth/resend-verification` | user | Send a new confirmation link (at most one a minute) |
 | POST | `/api/auth/forgot-password` | – | `{ email }`; emails a reset link (same answer whether or not the account exists) |
-| POST | `/api/auth/reset-password` | – | `{ token, password }`; sets the new password, logs out other devices, returns a JWT |
+| POST | `/api/auth/reset-password` | – | `{ token, password }`; sets the new password, logs out other devices, unlocks the account, returns a JWT |
+| PATCH | `/api/auth/me` | user | `{ name }` |
+| POST | `/api/auth/change-password` | user | `{ currentPassword, newPassword }`; logs out other devices, returns a new JWT |
+| POST | `/api/auth/logout-all` | user | Logs out every other device, returns a new JWT for this one |
 | POST | `/api/auth/organizer-request` | user | Apply to be an organizer `{ organization, phone, message }` |
 | GET | `/api/admin/organizer-requests?status=pending` | admin | List applications (`pending`/`approved`/`rejected`) |
 | PATCH | `/api/admin/organizer-requests/:userId` | admin | `{ action: "approve" \| "reject", note }` |

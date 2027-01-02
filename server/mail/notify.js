@@ -62,6 +62,10 @@ exports.passwordChanged = background("passwordChanged", async (user) => {
   await sendMail({ to: user.email, ...t.passwordChanged({ name: user.name }) });
 });
 
+exports.accountLocked = background("accountLocked", async (user, minutes) => {
+  await sendMail({ to: user.email, ...t.accountLocked({ name: user.name, minutes, link: clientUrl("/forgot-password") }) });
+});
+
 exports.organizerDecision = background("organizerDecision", async (user, approved) => {
   const link = clientUrl(approved ? "/organizer" : "/become-organizer");
   await sendMail({

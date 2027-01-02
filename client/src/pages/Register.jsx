@@ -4,6 +4,7 @@ import { useAuth } from "../auth.jsx";
 import Icon from "../components/Icon.jsx";
 import Ticket from "../components/Ticket.jsx";
 import OrganizerFields, { emptyApplication } from "../components/OrganizerFields.jsx";
+import PasswordField, { passwordOk } from "../components/PasswordField.jsx";
 
 export default function Register() {
   const { register } = useAuth();
@@ -20,6 +21,7 @@ export default function Register() {
   const submit = async (e) => {
     e.preventDefault();
     setError("");
+    if (!passwordOk(form.password, form)) return setError("Please choose a password that meets all the rules below it.");
     setBusy(true);
     try {
       const body = isOrganizer ? { ...form, ...application, applyAsOrganizer: true } : form;
@@ -56,11 +58,7 @@ export default function Register() {
           Email
           <input type="email" value={form.email} onChange={set("email")} required autoComplete="email" />
         </label>
-        <label>
-          Password
-          <input type="password" value={form.password} onChange={set("password")} required minLength={6} autoComplete="new-password" />
-          <span className="hint">At least 6 characters</span>
-        </label>
+        <PasswordField value={form.password} onChange={set("password")} who={form} />
 
         <div className="role-toggle" role="radiogroup" aria-label="Account type">
           {[[false, "Book tickets", "Find events and book seats"], [true, "Host events", "Apply to sell tickets"]].map(([value, label, sub]) => (

@@ -20,6 +20,7 @@ import ForgotPassword from "./pages/ForgotPassword.jsx";
 import ResetPassword from "./pages/ResetPassword.jsx";
 import VerifyEmail from "./pages/VerifyEmail.jsx";
 import VerifyBanner from "./components/VerifyBanner.jsx";
+import Account from "./pages/Account.jsx";
 
 // Sends logged-out users to /login and remembers where they were going.
 // `role` limits a page to organizers or admins.
@@ -55,6 +56,7 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/account" element={<RequireAuth><Account /></RequireAuth>} />
           <Route path="/bookings" element={<RequireAuth><MyBookings /></RequireAuth>} />
           <Route path="/checkout/:id" element={<RequireAuth><Checkout /></RequireAuth>} />
           <Route path="/tickets/:id" element={<RequireAuth><TicketView /></RequireAuth>} />

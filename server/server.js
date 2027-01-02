@@ -1,13 +1,33 @@
 require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
+const helmet = require("helmet");
 const connectDB = require("./config/db");
+
+const isProd = process.env.NODE_ENV === "production";
+
+// Tokens are signed with JWT_SECRET, so a short or missing one lets people forge logins
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  const msg = "JWT_SECRET must be set to a random string of at least 32 characters.";
+  if (isProd) { console.error(msg); process.exit(1); }
+  console.warn(`Warning: ${msg}`);
+}
 
 const app = express();
 
+// Behind a host's proxy (Render, Railway...), TRUST_PROXY=1 makes req.ip the visitor's real IP
+if (process.env.TRUST_PROXY) {
+  const v = process.env.TRUST_PROXY;
+  app.set("trust proxy", /^\d+$/.test(v) ? Number(v) : v === "true" ? true : v);
+}
+
 // Middleware
-app.use(cors());
-app.use(express.json()); // read JSON request bodies
+app.use(helmet()); // safe default security headers
+// Which websites may call this API from the browser. In development the client's
+// dev server forwards /api, so this only matters once the site is live.
+const allowed = (process.env.CORS_ORIGIN || process.env.CLIENT_URL || "").split(",").map((s) => s.trim()).filter(Boolean);
+app.use(cors({ origin: isProd ? allowed : true }));
+app.use(express.json({ limit: "100kb" })); // read JSON request bodies
 
 // Routes
 app.use("/api/auth", require("./routes/authRoutes"));

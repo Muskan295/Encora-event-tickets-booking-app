@@ -37,10 +37,10 @@ export default function Navbar() {
           {user?.role === "admin" && <NavLink to="/admin">Admin</NavLink>}
           {user ? (
             <>
-              <span className="nav-user" title={user.email}>
+              <NavLink to="/account" className="nav-user" title={`${user.email}: account settings`}>
                 <span className="avatar" aria-hidden="true">{initials}</span>
                 {user.name.split(" ")[0]}
-              </span>
+              </NavLink>
               <button className="btn btn-ghost btn-sm" onClick={() => { logout(); navigate("/"); }}>
                 Log out
               </button>

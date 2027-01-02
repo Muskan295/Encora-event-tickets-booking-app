@@ -12,7 +12,7 @@ const User = require("../models/User");
     process.exit(1);
   }
   await connectDB();
-  const user = await User.findOneAndUpdate({ email }, { role: "admin" }, { new: true });
+  const user = await User.findOneAndUpdate({ email }, { role: "admin" }, { returnDocument: "after" });
   if (!user) {
     console.log(`No account with email ${email}. Sign up on the website first, then run this again.`);
   } else {

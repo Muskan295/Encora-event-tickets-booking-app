@@ -3,6 +3,13 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const notify = require("../mail/notify");
+const { passwordProblem } = require("../utils/password");
+
+const MAX_FAILED_LOGINS = 5;
+const LOCK_MINUTES = 15;
+// Compared against when the email doesn't exist, so "no such account" takes as
+// long as "wrong password" and the timing doesn't reveal who has an account
+const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
 
 const VERIFY_HOURS = 24;
 const RESET_MINUTES = 30;
@@ -65,9 +72,9 @@ exports.register = async (req, res) => {
     if (!name || !email || !password) {
       return res.status(400).json({ msg: "Name, email and password are required" });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ msg: "Password must be at least 6 characters" });
-    }
+    if (!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ msg: "Please enter a valid email" });
+    const weak = passwordProblem(password, { name, email });
+    if (weak) return res.status(400).json({ msg: weak, field: "password" });
 
     let organizerRequest = { status: "none" };
     if (req.body.applyAsOrganizer) {
@@ -99,19 +106,55 @@ exports.register = async (req, res) => {
 };
 
 // POST /api/auth/login
+// After MAX_FAILED_LOGINS wrong passwords in a row the account is locked for
+// LOCK_MINUTES, and the owner gets an email. Resetting the password unlocks it.
 exports.login = async (req, res) => {
   try {
     const email = str(req.body.email, 200).toLowerCase();
-    const password = typeof req.body.password === "string" ? req.body.password : "";
+    const password = typeof req.body.password === "string" ? req.body.password.slice(0, 200) : "";
     if (!email || !password) {
       return res.status(400).json({ msg: "Email and password are required" });
     }
     const user = await User.findOne({ email });
-    if (!user) return res.status(400).json({ msg: "Invalid email or password" });
+    if (!user) {
+      await bcrypt.compare(password, DUMMY_HASH);
+      return res.status(400).json({ msg: "Invalid email or password" });
+    }
+
+    const lockedUntil = user.failedLogins?.lockedUntil;
+    if (lockedUntil && lockedUntil > new Date()) {
+      const mins = Math.ceil((lockedUntil - Date.now()) / 60000);
+      return res.status(423).json({
+        msg: `Too many wrong passwords, so this account is locked for ${mins} more minute${mins === 1 ? "" : "s"}. You can reset your password to get in now.`,
+        code: "ACCOUNT_LOCKED",
+      });
+    }
 
     const match = await bcrypt.compare(password, user.password);
-    if (!match) return res.status(400).json({ msg: "Invalid email or password" });
+    if (!match) {
+      // ATOMIC count, so parallel guesses can't slip past the limit
+      const after = await User.findOneAndUpdate(
+        { _id: user._id },
+        { $inc: { "failedLogins.count": 1 } },
+        { returnDocument: "after" }
+      );
+      if (after.failedLogins.count >= MAX_FAILED_LOGINS) {
+        await User.updateOne(
+          { _id: user._id },
+          { $set: { "failedLogins.count": 0, "failedLogins.lockedUntil": new Date(Date.now() + LOCK_MINUTES * 60000) } }
+        );
+        notify.accountLocked(user, LOCK_MINUTES);
+        return res.status(423).json({
+          msg: `Too many wrong passwords, so this account is locked for ${LOCK_MINUTES} minutes. You can reset your password to get in now.`,
+          code: "ACCOUNT_LOCKED",
+        });
+      }
+      return res.status(400).json({ msg: "Invalid email or password" });
+    }
 
+    if (user.failedLogins?.count || user.failedLogins?.lockedUntil) {
+      await User.updateOne({ _id: user._id }, { $set: { "failedLogins.count": 0 }, $unset: { "failedLogins.lockedUntil": 1 } });
+    }
     res.json({ token: createToken(user), user: publicUser(user) });
   } catch (err) {
     res.status(500).json({ msg: "Server error", error: err.message });
@@ -163,7 +206,7 @@ exports.verifyEmail = async (req, res) => {
     const user = await User.findOneAndUpdate(
       { "verifyToken.hash": hashToken(token), "verifyToken.expiresAt": { $gt: new Date() } },
       { $set: { emailVerified: true }, $unset: { verifyToken: 1 } },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!user) {
       return res.status(400).json({ msg: "This link has expired or was already used. Log in and ask for a new one." });
@@ -209,7 +252,7 @@ exports.forgotPassword = async (req, res) => {
         $or: [{ "resetToken.sentAt": { $exists: false } }, { "resetToken.sentAt": { $lt: new Date(Date.now() - RESEND_GAP_MS) } }],
       },
       { $set: { resetToken: reset.saved } },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (user) notify.passwordReset(user, reset.token);
     res.json(answer);
@@ -225,23 +268,82 @@ exports.resetPassword = async (req, res) => {
     const { token } = req.body;
     const password = typeof req.body.password === "string" ? req.body.password : "";
     if (!validToken(token)) return res.status(400).json({ msg: "This link isn't valid" });
-    if (password.length < 6) return res.status(400).json({ msg: "Password must be at least 6 characters" });
+
+    const linkFilter = { "resetToken.hash": hashToken(token), "resetToken.expiresAt": { $gt: new Date() } };
+    const owner = await User.findOne(linkFilter).select("name email");
+    if (!owner) return res.status(400).json({ msg: "This link has expired or was already used. Please ask for a new one." });
+    const weak = passwordProblem(password, owner);
+    if (weak) return res.status(400).json({ msg: weak, field: "password" });
 
     const hashed = await bcrypt.hash(password, 10);
     // ATOMIC: a reset link works once, and only before it expires.
     // Opening the link also proves the person owns the email address.
     const user = await User.findOneAndUpdate(
-      { "resetToken.hash": hashToken(token), "resetToken.expiresAt": { $gt: new Date() } },
+      linkFilter,
       {
-        $set: { password: hashed, passwordChangedAt: new Date(), emailVerified: true },
-        $unset: { resetToken: 1, verifyToken: 1 },
+        $set: { password: hashed, passwordChangedAt: new Date(), emailVerified: true, "failedLogins.count": 0 },
+        $unset: { resetToken: 1, verifyToken: 1, "failedLogins.lockedUntil": 1 },
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!user) return res.status(400).json({ msg: "This link has expired or was already used. Please ask for a new one." });
 
     notify.passwordChanged(user);
     res.json({ token: createToken(user), user: publicUser(user) });
+  } catch (err) {
+    res.status(500).json({ msg: "Server error", error: err.message });
+  }
+};
+
+// POST /api/auth/change-password  (needs token)   body: { currentPassword, newPassword }
+// Logs out every other device; returns a fresh token for this one.
+exports.changePassword = async (req, res) => {
+  try {
+    const current = typeof req.body.currentPassword === "string" ? req.body.currentPassword.slice(0, 200) : "";
+    const next = typeof req.body.newPassword === "string" ? req.body.newPassword : "";
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ msg: "User not found" });
+
+    if (!current || !(await bcrypt.compare(current, user.password))) {
+      return res.status(400).json({ msg: "Your current password isn't right", field: "currentPassword" });
+    }
+    const weak = passwordProblem(next, user);
+    if (weak) return res.status(400).json({ msg: weak, field: "newPassword" });
+    if (await bcrypt.compare(next, user.password)) {
+      return res.status(400).json({ msg: "That's your current password. Please choose a new one", field: "newPassword" });
+    }
+
+    user.password = await bcrypt.hash(next, 10);
+    user.passwordChangedAt = new Date();
+    await user.save();
+    notify.passwordChanged(user);
+    res.json({ token: createToken(user), user: publicUser(user) });
+  } catch (err) {
+    res.status(500).json({ msg: "Server error", error: err.message });
+  }
+};
+
+// POST /api/auth/logout-all  (needs token)
+// Ends every login on every device, e.g. after using a shared computer.
+// Returns a fresh token so this device stays logged in.
+exports.logoutAll = async (req, res) => {
+  try {
+    const user = await User.findByIdAndUpdate(req.user.id, { tokensValidFrom: new Date() }, { returnDocument: "after" });
+    if (!user) return res.status(404).json({ msg: "User not found" });
+    res.json({ token: createToken(user), user: publicUser(user) });
+  } catch (err) {
+    res.status(500).json({ msg: "Server error", error: err.message });
+  }
+};
+
+// PATCH /api/auth/me  (needs token)   body: { name }
+exports.updateMe = async (req, res) => {
+  try {
+    const name = str(req.body.name, 100);
+    if (!name) return res.status(400).json({ msg: "Please enter your name" });
+    const user = await User.findByIdAndUpdate(req.user.id, { name }, { returnDocument: "after" });
+    if (!user) return res.status(404).json({ msg: "User not found" });
+    res.json(publicUser(user));
   } catch (err) {
     res.status(500).json({ msg: "Server error", error: err.message });
   }

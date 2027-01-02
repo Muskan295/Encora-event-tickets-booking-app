@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
 import { api } from "../api.js";
 import Ticket from "../components/Ticket.jsx";
+import PasswordField, { passwordOk } from "../components/PasswordField.jsx";
 
 export default function ResetPassword() {
   const [params] = useSearchParams();
@@ -17,7 +18,7 @@ export default function ResetPassword() {
   const submit = async (e) => {
     e.preventDefault();
     setError("");
-    if (password.length < 6) return setError("Password must be at least 6 characters");
+    if (!passwordOk(password)) return setError("Please choose a password that meets all the rules below it.");
     if (password !== again) return setError("The two passwords don't match");
     setBusy(true);
     try {
@@ -38,16 +39,8 @@ export default function ResetPassword() {
         <p className="muted small">You'll be logged out on every other device.</p>
         {!token && <div className="alert alert-error">This link is missing its code. Please open the link from the email again.</div>}
         {error && <div className="alert alert-error">{error}</div>}
-        <label>
-          New password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-            required minLength={6} autoComplete="new-password" />
-        </label>
-        <label>
-          Type it again
-          <input type="password" value={again} onChange={(e) => setAgain(e.target.value)}
-            required minLength={6} autoComplete="new-password" />
-        </label>
+        <PasswordField label="New password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField label="Type it again" value={again} onChange={(e) => setAgain(e.target.value)} checklist={false} />
         <button className="btn btn-dark btn-block" disabled={busy || !token}>
           {busy ? "Saving…" : "Save new password"}
         </button>

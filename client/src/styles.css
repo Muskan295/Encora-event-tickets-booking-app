@@ -705,3 +705,21 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--i
 @media (max-width: 640px) {
   .verify-banner { margin: 8px 12px 0; }
 }
+
+/* ---- Password field, account page ---- */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { width: 100%; padding-right: 64px; }
+.pw-toggle {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  background: none; border: 0; color: var(--muted); font: inherit; font-size: var(--t-xs); font-weight: 600;
+  padding: 6px 8px; border-radius: 6px; cursor: pointer;
+}
+.pw-toggle:hover { color: var(--ink); }
+.pw-checks { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--t-xs); font-weight: 400; color: var(--muted); }
+.pw-checks li.ok { color: var(--go); }
+
+.nav-links a.nav-user { padding: 4px 10px 4px 4px; border-radius: 999px; }
+.account-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start; }
+.account-card .ticket-body { padding: 24px; display: grid; gap: 14px; }
+.account-card h2 { font-size: var(--t-lg); margin: 0; }
+.account-card .btn { justify-self: start; }

@@ -27,6 +27,11 @@ export async function api(path, { method = "GET", body } = {}) {
   let data = null;
   try { data = await res.json(); } catch {}
 
+  if (res.status === 401 && token) {
+    // Logged out elsewhere (password changed, "log out everywhere") or expired
+    setToken(null);
+    window.dispatchEvent(new Event("auth:ended"));
+  }
   if (!res.ok) {
     const err = new Error(data?.msg || `Request failed (${res.status})`);
     err.status = res.status;

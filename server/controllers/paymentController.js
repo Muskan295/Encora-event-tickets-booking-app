@@ -23,7 +23,7 @@ const confirmHold = (bookingId, userId, payment) =>
   Booking.findOneAndUpdate(
     { _id: bookingId, user: userId, status: "held", expiresAt: { $gt: new Date() } },
     { status: "confirmed", confirmedAt: new Date(), payment, $unset: { expiresAt: 1 } },
-    { new: true }
+    { returnDocument: "after" }
   );
 
 // Tells the client why a hold can't be paid for any more
@@ -59,7 +59,7 @@ exports.startPayment = async (req, res) => {
     const booking = await Booking.findOneAndUpdate(
       { _id: req.params.id, user: req.user.id, status: "held", expiresAt: { $gt: new Date() } },
       { attendee },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!booking) return holdProblem(res, req.params.id, req.user.id);
 
@@ -119,7 +119,7 @@ exports.verifyPayment = async (req, res) => {
     const paid = await Payment.findOneAndUpdate(
       { _id: payment._id, status: { $in: ["created", "failed"] } },
       { status: "paid", paymentId, paidAt: new Date(), $unset: { failureReason: 1 } },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!paid) return res.status(409).json({ msg: "This order was already paid" });
 

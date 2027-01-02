@@ -117,6 +117,19 @@ exports.passwordChanged = ({ name }) => ({
   text: `Hi ${name}, your password was just changed and other devices were logged out. If this wasn't you, use "Forgot password" on the login page.\n`,
 });
 
+exports.accountLocked = ({ name, minutes, link }) => ({
+  subject: `Someone kept entering the wrong password on your ${APP_NAME} account`,
+  html: layout({
+    preheader: `Your account is locked for ${minutes} minutes`,
+    heading: "We locked your account for a bit",
+    accent: STAMP,
+    body: `<p style="margin:0">Hi ${esc(name)}, there were several wrong password attempts on your account, so we've blocked logins for ${minutes} minutes.</p>
+<p style="margin:12px 0 0">If that was you, just wait and try again, or reset your password to get in now. If it wasn't you, resetting your password is the safest thing to do.</p>`,
+    button: { href: link, label: "Reset my password" },
+  }),
+  text: `Hi ${name}, there were several wrong password attempts on your account, so logins are blocked for ${minutes} minutes.\nIf it wasn't you, reset your password: ${link}\n`,
+});
+
 exports.organizerDecision = ({ name, approved, note, link }) => ({
   subject: approved ? `You can now host events on ${APP_NAME}` : `Your organizer application on ${APP_NAME}`,
   html: layout({

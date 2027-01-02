@@ -16,11 +16,12 @@ exports.protect = async (req, res, next) => {
     return res.status(401).json({ msg: "Invalid or expired token" });
   }
   try {
-    const user = await User.findById(payload.id).select("role emailVerified passwordChangedAt");
+    const user = await User.findById(payload.id).select("role emailVerified passwordChangedAt tokensValidFrom");
     if (!user) return res.status(401).json({ msg: "Account no longer exists" });
-    // Changing the password logs out every token made before the change
-    if (user.passwordChangedAt && payload.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
-      return res.status(401).json({ msg: "Your password was changed. Please log in again." });
+    // Changing the password, or "log out everywhere", ends every login made before it
+    const cutoff = Math.max(user.passwordChangedAt?.getTime() || 0, user.tokensValidFrom?.getTime() || 0);
+    if (cutoff && payload.iat < Math.floor(cutoff / 1000)) {
+      return res.status(401).json({ msg: "You were logged out. Please log in again.", code: "SESSION_ENDED" });
     }
     req.user = { id: String(user._id), role: user.role, emailVerified: user.emailVerified !== false };
     next();

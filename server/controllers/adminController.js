@@ -40,7 +40,7 @@ exports.reviewRequest = async (req, res) => {
     const user = await User.findOneAndUpdate(
       { _id: req.params.userId, "organizerRequest.status": "pending", role: "user" },
       { $set: update },
-      { new: true }
+      { returnDocument: "after" }
     ).select("name email role organizerRequest");
 
     if (!user) return res.status(404).json({ msg: "No pending application for this user" });

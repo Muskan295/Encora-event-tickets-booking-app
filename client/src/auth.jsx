@@ -18,6 +18,13 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
+  // api.js fires this when the server says the login is no longer valid
+  useEffect(() => {
+    const ended = () => setUser(null);
+    window.addEventListener("auth:ended", ended);
+    return () => window.removeEventListener("auth:ended", ended);
+  }, []);
+
   const handleAuth = ({ token, user }) => {
     setToken(token);
     setUser(user);

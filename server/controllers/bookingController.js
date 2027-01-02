@@ -44,7 +44,7 @@ async function freeBooking(booking) {
 // query makes this safe if confirm and expire happen at the same moment:
 // only one of them can flip the booking.
 async function expireHold(filter) {
-  const b = await Booking.findOneAndUpdate({ ...filter, status: "held" }, { status: "expired" }, { new: true });
+  const b = await Booking.findOneAndUpdate({ ...filter, status: "held" }, { status: "expired" }, { returnDocument: "after" });
   if (b) await freeBooking(b);
   return b;
 }
@@ -100,7 +100,7 @@ async function bookGeneral(req, res, event, hold) {
   const updated = await Event.findOneAndUpdate(
     { _id: event._id, ticketsSold: { $lte: event.capacity - quantity } },
     { $inc: { ticketsSold: quantity } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!updated) {
     const fresh = await Event.findById(event._id).select("capacity ticketsSold");
@@ -145,7 +145,7 @@ async function bookSeats(req, res, event, hold) {
       const seat = await Seat.findOneAndUpdate(
         { _id: seatId, event: event._id, status: "available" },
         { status: "booked", bookedBy: req.user.id },
-        { new: true }
+        { returnDocument: "after" }
       );
       if (!seat) {
         await release(); // all-or-nothing
@@ -223,7 +223,7 @@ exports.confirmBooking = async (req, res) => {
     const confirmed = await Booking.findOneAndUpdate(
       { _id: req.params.id, user: req.user.id, status: "held", expiresAt: { $gt: new Date() } },
       { status: "confirmed", confirmedAt: new Date(), attendee: { name, email, phone }, "payment.status": "free", $unset: { expiresAt: 1 } },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!confirmed) {
       const b = await Booking.findOne({ _id: req.params.id, user: req.user.id }).select("status");
@@ -288,7 +288,7 @@ exports.cancelBooking = async (req, res) => {
     const cancelled = await Booking.findOneAndUpdate(
       { _id: booking._id, status: "confirmed", checkedInAt: null },
       { status: "cancelled" },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!cancelled) return res.status(400).json({ msg: "This booking can't be cancelled" });
 
@@ -345,7 +345,7 @@ exports.checkIn = async (req, res) => {
     const updated = await Booking.findOneAndUpdate(
       { _id: id, status: "confirmed", checkedInAt: null },
       { checkedInAt: new Date() },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!updated) {
       const again = await Booking.findById(id).select("checkedInAt").lean();
