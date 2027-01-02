@@ -105,6 +105,12 @@ export default function MyBookings() {
                   <li><Icon name="pin" /><span>{b.event.venue}</span></li>
                 </ul>
               )}
+              {cancelled && b.cancelledBy === "organizer" && (
+                <p className="small muted">
+                  The organizer cancelled this event{b.payment?.status === "refunded" ? " and you were refunded in full" : ""}.
+                  {b.cancelReason && <> “{b.cancelReason}”</>}
+                </p>
+              )}
               <div className="chips">
                 {seatLabels.length > 0
                   ? seatLabels.map((l) => <span className="chip" key={l}>{l}</span>)

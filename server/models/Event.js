@@ -28,6 +28,13 @@ const eventSchema = new mongoose.Schema(
     ticketsSold: { type: Number, default: 0 },
 
     organizer: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+
+    // "cancelled" events are hidden from the listing; every booking is cancelled and refunded
+    status: { type: String, enum: ["active", "cancelled"], default: "active" },
+    cancelledAt: Date,
+    cancelReason: String,
+    // The organizer can pause ticket sales without cancelling the event
+    salesOpen: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

@@ -65,6 +65,8 @@ export default function EventDetail() {
 
   const general = event.seatingType === "general";
   const isPast = new Date(event.date) < new Date();
+  const cancelled = event.status === "cancelled";
+  const paused = !cancelled && event.salesOpen === false;
   const soldOut = event.available <= 0;
   const maxQty = Math.max(1, Math.min(MAX_TICKETS, event.available));
   const count = general ? Math.min(quantity, maxQty) : selected.length;
@@ -114,6 +116,13 @@ export default function EventDetail() {
       <Link to="/" className="back"><Icon name="back" /> All events</Link>
 
       {event.imageUrl && <Cover ev={event} className="detail-cover" />}
+      {cancelled && (
+        <div className="alert alert-error">
+          The organizer has cancelled this event. Everyone who booked has been refunded and emailed.
+          {event.cancelReason && <> Their message: “{event.cancelReason}”</>}
+        </div>
+      )}
+      {paused && <div className="alert alert-warn">Ticket sales are paused by the organizer right now. Check back soon.</div>}
 
       <Ticket
         className="detail-head"
@@ -133,7 +142,7 @@ export default function EventDetail() {
           )
         }
       >
-        {soldOut && <span className="stamp">Sold out</span>}
+        {cancelled ? <span className="stamp">Cancelled</span> : soldOut && <span className="stamp">Sold out</span>}
         <span className="tag">
           <Icon name={general ? "users" : "seat"} />
           {event.category && event.category !== "Other" ? `${event.category}, ` : ""}
@@ -174,7 +183,7 @@ export default function EventDetail() {
               seats={seats}
               selected={selected}
               onToggle={toggle}
-              disabled={isPast}
+              disabled={isPast || cancelled || paused}
             />
           </div>
         )}
@@ -192,12 +201,12 @@ export default function EventDetail() {
               </div>
               <button
                 className="btn btn-primary btn-block btn-lg"
-                disabled={isPast || soldOut || count === 0 || busy}
+                disabled={isPast || cancelled || paused || soldOut || count === 0 || busy}
                 onClick={book}
               >
                 {busy ? "Holding your seats…" : !user ? "Log in to book" : count ? `Continue with ${count} ${count === 1 ? "ticket" : "tickets"}` : "Continue"}
               </button>
-              {count > 0 && !isPast && !soldOut && (
+              {count > 0 && !isPast && !cancelled && !paused && !soldOut && (
                 <p className="hint center" style={{ margin: "10px 0 0" }}>We hold your tickets for 10 minutes while you check out.</p>
               )}
               {!general && selected.length > 0 && (
@@ -209,7 +218,11 @@ export default function EventDetail() {
           }
         >
           <h3>{general ? "Tickets" : "Your seats"}</h3>
-          {isPast ? (
+          {cancelled ? (
+            <p className="muted">This event was cancelled.</p>
+          ) : paused ? (
+            <p className="muted">Sales are paused right now.</p>
+          ) : isPast ? (
             <p className="muted">This event has already happened.</p>
           ) : soldOut ? (
             <p className="muted">Every ticket has been sold.</p>

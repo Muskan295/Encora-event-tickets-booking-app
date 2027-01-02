@@ -21,6 +21,7 @@ import ResetPassword from "./pages/ResetPassword.jsx";
 import VerifyEmail from "./pages/VerifyEmail.jsx";
 import VerifyBanner from "./components/VerifyBanner.jsx";
 import Account from "./pages/Account.jsx";
+import OrganizerEvent from "./pages/OrganizerEvent.jsx";
 
 // Sends logged-out users to /login and remembers where they were going.
 // `role` limits a page to organizers or admins.
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="/tickets/:id" element={<RequireAuth><TicketView /></RequireAuth>} />
           <Route path="/organizer/check-in" element={<RequireAuth role="organizer"><CheckIn /></RequireAuth>} />
           <Route path="/become-organizer" element={<RequireAuth><BecomeOrganizer /></RequireAuth>} />
+          <Route path="/organizer/events/:id" element={<RequireAuth role="organizer"><OrganizerEvent /></RequireAuth>} />
           <Route path="/organizer" element={<RequireAuth role="organizer"><Organizer /></RequireAuth>} />
           <Route path="/admin" element={<RequireAuth role="admin"><Admin /></RequireAuth>} />
           <Route path="*" element={<NotFound />} />

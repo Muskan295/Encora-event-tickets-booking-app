@@ -48,6 +48,23 @@ exports.bookingCancelled = background("bookingCancelled", async (bookingId, refu
   await sendMail({ to: await recipients(booking), ...t.bookingCancelled({ booking, event: booking.event, refund }) });
 });
 
+exports.eventChanged = background("eventChanged", async (bookingId, changes) => {
+  const booking = await loadBooking(bookingId);
+  if (!booking || booking.status !== "confirmed" || !booking.event) return;
+  booking.quantity = booking.quantity || booking.seats.length;
+  await sendMail({
+    to: await recipients(booking),
+    ...t.eventChanged({ booking, event: booking.event, changes, ticketUrl: clientUrl(`/tickets/${booking._id}`) }),
+  });
+});
+
+exports.eventCancelled = background("eventCancelled", async (bookingId, refund, reason) => {
+  const booking = await loadBooking(bookingId);
+  if (!booking || !booking.event) return;
+  booking.quantity = booking.quantity || booking.seats.length;
+  await sendMail({ to: await recipients(booking), ...t.eventCancelled({ booking, event: booking.event, refund, reason }) });
+});
+
 exports.verifyEmail = background("verifyEmail", async (user, token) => {
   const link = clientUrl(`/verify-email?token=${token}`);
   await sendMail({ to: user.email, ...t.verifyEmail({ name: user.name, link }) });

@@ -41,6 +41,24 @@ export async function api(path, { method = "GET", body } = {}) {
   return data;
 }
 
+// Downloads a file from the API (with the login token), e.g. a CSV export
+export async function apiDownload(path) {
+  const token = getToken();
+  const res = await fetch(`/api${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) {
+    let msg = `Download failed (${res.status})`;
+    try { msg = (await res.json()).msg || msg; } catch {}
+    throw new Error(msg);
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || "download";
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export const formatDate = (d) =>
   new Date(d).toLocaleString(undefined, {
     weekday: "short", day: "numeric", month: "short", year: "numeric",

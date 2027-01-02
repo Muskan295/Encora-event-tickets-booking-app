@@ -18,7 +18,13 @@ Event ticket booking platform with a live seat map (MERN stack).
 - E-tickets with a QR code, printable or saved as PDF. The code is signed with `JWT_SECRET`, so it can't be faked
 - Check-in page for organizers: scan a ticket (phone camera, or any scanner that types the code) and each ticket gets in only once
 - My tickets: see, open and cancel your bookings (seats/tickets go back on sale)
-- Organizer dashboard: create events and track sales
+- Organizer dashboard: create events and track sales. Open an event to:
+  - see tickets sold, sales, refunds, door check-ins and a 14-day sales chart
+  - edit its details (ticket holders are emailed if the date, time or venue changes;
+    price changes only affect new bookings; seat maps can't change once created)
+  - pause and resume ticket sales
+  - search the attendee list and download it as a CSV for Excel / Google Sheets
+  - cancel it: every booking is cancelled and refunded, and everyone gets an email
 - Online payment (currently a **demo gateway**, no real money; see "Payments" below). Free events skip payment.
   Cancelling a paid booking refunds it automatically; a payment that finishes after the 10-minute hold ran out is refunded too
 - Organizer access is approved by the site admin (see below)
@@ -150,7 +156,13 @@ The client forwards `/api` requests to `http://localhost:5000`
 | GET | `/api/events` | – | Upcoming events with tickets left |
 | GET | `/api/events/:id` | – | Event (+ all seats for a seat-map event) |
 | POST | `/api/events` | organizer | Create event: `seatingType: "seated"` with `rows`, `seatsPerRow`, or `"general"` with `capacity`; optional `category`, `imageUrl` |
-| GET | `/api/events/organizer/mine` | organizer | Your events with sales |
+| GET | `/api/events/organizer/mine` | organizer | Your events with sales (`revenue` from confirmed bookings) |
+| PATCH | `/api/events/:id` | organizer (own) | Edit `title`, `description`, `venue`, `date`, `price`, `category`, `imageUrl`, `capacity` (capacity events); returns `notified` |
+| PATCH | `/api/events/:id/sales` | organizer (own) | `{ open: true \| false }`: pause or resume ticket sales |
+| POST | `/api/events/:id/cancel` | organizer (own) | `{ reason }`: cancel the event, cancel + refund every booking, email everyone |
+| GET | `/api/events/:id/stats` | organizer (own) | Sold, revenue, refunds, check-ins, tickets per day (last 14 days) |
+| GET | `/api/events/:id/attendees` | organizer (own) | Confirmed and cancelled bookings with attendee details |
+| GET | `/api/events/:id/attendees.csv` | organizer (own) | The same list as a CSV download |
 | POST | `/api/bookings` | user (email confirmed) | Start checkout: holds `{ eventId, seatIds }` (seat map) or `{ eventId, quantity }` (capacity) for 10 minutes |
 | GET | `/api/bookings/my` | user | Your bookings (confirmed, cancelled, and checkouts still in progress) |
 | GET | `/api/bookings/:id` | user | One of your bookings; includes `ticketToken` (the QR code value) once confirmed |

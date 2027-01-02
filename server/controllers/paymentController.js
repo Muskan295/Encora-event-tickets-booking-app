@@ -63,6 +63,13 @@ exports.startPayment = async (req, res) => {
     );
     if (!booking) return holdProblem(res, req.params.id, req.user.id);
 
+    // The organizer cancelled the event while this person was checking out
+    const { eventCancelled, expireHold } = require("./bookingController");
+    if (await eventCancelled(booking._id)) {
+      await expireHold({ _id: booking._id });
+      return res.status(410).json({ msg: "This event was cancelled by the organizer" });
+    }
+
     // Free tickets: nothing to pay
     if (booking.total <= 0) {
       const done = await confirmHold(booking._id, req.user.id, { status: "free" });
@@ -128,8 +135,17 @@ exports.verifyPayment = async (req, res) => {
     });
 
     if (!confirmed) {
-      // Money arrived but the hold had already run out: give it straight back
+      // Money arrived but the hold had already run out (or the event was cancelled): give it straight back
       const refund = await exports.refundPayment(paid);
+      const { eventCancelled } = require("./bookingController");
+      if (await eventCancelled(req.params.id)) {
+        return res.status(410).json({
+          msg: refund.ok
+            ? `The organizer cancelled this event while you were paying. We've refunded ₹${refund.amount}.`
+            : "The organizer cancelled this event while you were paying. We'll refund you; please contact support if you don't see it.",
+          refunded: refund.ok,
+        });
+      }
       return res.status(410).json({
         msg: refund.ok
           ? `Your 10 minutes ran out before the payment finished, so the seats were released. We've refunded ₹${refund.amount}.`

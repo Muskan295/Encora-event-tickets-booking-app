@@ -84,6 +84,44 @@ ${money ? `<p style="margin:0">${esc(money)}</p>` : ""}`,
   };
 };
 
+exports.eventChanged = ({ booking, event, changes, ticketUrl }) => {
+  const show = (c, v) => (c.isDate ? when(v) : v);
+  const rowsHtml = changes.map((c) =>
+    `<tr><td style="padding:6px 12px 6px 0;color:${MUTED};vertical-align:top">${esc(c.what)}</td>
+<td style="padding:6px 0"><span style="text-decoration:line-through;color:${MUTED}">${esc(show(c, c.from))}</span><br><b>${esc(show(c, c.to))}</b></td></tr>`).join("");
+  const rowsText = changes.map((c) => `${c.what}: ${show(c, c.to)} (was ${show(c, c.from)})`).join("\n");
+  return {
+    subject: `Change to ${event.title}: please check the new details`,
+    html: layout({
+      preheader: changes.map((c) => `${c.what}: ${show(c, c.to)}`).join(", "),
+      heading: "The event details have changed",
+      body: `<p style="margin:0 0 16px">Hi ${esc(booking.attendee?.name || "there")}, the organizer of <b>${esc(event.title)}</b> changed these details. Your ticket (${esc(seatList(booking))}) still works.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;margin:0 0 16px">${rowsHtml}</table>
+<p style="margin:0">Can't make it now? You can cancel from My tickets for a full refund.</p>`,
+      button: { href: ticketUrl, label: "Open my ticket" },
+    }),
+    text: `The details of ${event.title} have changed:\n${rowsText}\n\nYour ticket still works: ${ticketUrl}\nCan't make it? Cancel from My tickets for a full refund.\n`,
+  };
+};
+
+exports.eventCancelled = ({ booking, event, refund, reason }) => {
+  let money = "";
+  if (refund?.ok) money = `We've refunded ${rupees(refund.amount)} to the way you paid. Banks usually take 5 to 7 working days to show it.`;
+  else if (refund) money = `Your refund of ${rupees(refund.amount)} didn't go through automatically. We'll sort it out; reply to this email if you don't see it within a week.`;
+  return {
+    subject: `Cancelled: ${event.title}`,
+    html: layout({
+      preheader: `${event.title} on ${when(event.date)} won't go ahead`,
+      heading: "This event has been cancelled",
+      accent: STAMP,
+      body: `<p style="margin:0 0 16px">Hi ${esc(booking.attendee?.name || "there")}, we're sorry: the organizer has cancelled <b>${esc(event.title)}</b> on ${esc(when(event.date))}. Your booking <b>${code(booking._id)}</b> (${esc(seatList(booking))}) is cancelled.</p>
+${reason ? `<p style="margin:0 0 16px;padding:12px 14px;background:${PAPER};border-radius:10px"><b>From the organizer:</b><br>${esc(reason)}</p>` : ""}
+${money ? `<p style="margin:0">${esc(money)}</p>` : ""}`,
+    }),
+    text: `${event.title} on ${when(event.date)} has been cancelled by the organizer. Your booking ${code(booking._id)} (${seatList(booking)}) is cancelled.\n${reason ? `From the organizer: ${reason}\n` : ""}${money}\n`,
+  };
+};
+
 exports.verifyEmail = ({ name, link }) => ({
   subject: `Confirm your email for ${APP_NAME}`,
   html: layout({

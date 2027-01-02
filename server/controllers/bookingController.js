@@ -49,6 +49,36 @@ async function expireHold(filter) {
   return b;
 }
 
+// Cancel one confirmed booking: flip its status, put its seats/tickets back,
+// and refund it if it was paid online. Used when a buyer cancels and when the
+// organizer cancels the whole event. Returns null if it wasn't confirmed.
+async function cancelConfirmed(booking, { by, reason = "", filter = {} }) {
+  // ATOMIC: only one request can flip confirmed -> cancelled
+  const cancelled = await Booking.findOneAndUpdate(
+    { _id: booking._id, status: "confirmed", ...filter },
+    { status: "cancelled", cancelledAt: new Date(), cancelledBy: by, ...(reason ? { cancelReason: reason } : {}) },
+    { returnDocument: "after" }
+  );
+  if (!cancelled) return null;
+
+  await freeBooking(cancelled);
+
+  let refund = null;
+  const payment = await Payment.findOne({ booking: booking._id, status: "paid" });
+  if (payment) {
+    refund = await refundPayment(payment);
+    await Booking.updateOne(
+      { _id: booking._id },
+      refund.ok
+        ? { "payment.status": "refunded", "payment.refundId": refund.refundId, "payment.refundedAt": new Date() }
+        : { "payment.status": "refund_failed" }
+    );
+  }
+  return { booking: cancelled, refund };
+}
+exports.cancelConfirmed = cancelConfirmed;
+exports.expireHold = expireHold;
+
 // Runs every few seconds from server.js
 exports.ticketToken = ticketToken;
 
@@ -74,6 +104,12 @@ exports.createBooking = async (req, res) => {
     if (!event) return res.status(404).json({ msg: "Event not found" });
     if (event.date < new Date()) {
       return res.status(400).json({ msg: "This event has already happened" });
+    }
+    if (event.status === "cancelled") {
+      return res.status(410).json({ msg: "This event was cancelled by the organizer" });
+    }
+    if (event.salesOpen === false) {
+      return res.status(409).json({ msg: "Ticket sales for this event are paused right now", code: "SALES_PAUSED" });
     }
 
     // Starting a new checkout for this event replaces any earlier unfinished one
@@ -165,11 +201,18 @@ async function bookSeats(req, res, event, hold) {
   }
 }
 
+// True if the booking's event has been cancelled
+async function eventCancelled(bookingId) {
+  const b = await Booking.findById(bookingId).select("event").populate("event", "status").lean();
+  return b?.event?.status === "cancelled";
+}
+exports.eventCancelled = eventCancelled;
+
 // Loads one of your own bookings, or sends 404
 async function ownBooking(req, res) {
   if (!isId(req.params.id)) { res.status(404).json({ msg: "Booking not found" }); return null; }
   const booking = await Booking.findById(req.params.id)
-    .populate("event", "title venue date seatingType price category imageUrl")
+    .populate("event", "title venue date seatingType price category imageUrl status cancelReason")
     .populate("seats", "row number");
   if (!booking || String(booking.user) !== String(req.user.id)) {
     res.status(404).json({ msg: "Booking not found" });
@@ -219,6 +262,11 @@ exports.confirmBooking = async (req, res) => {
     }
     if (!isId(req.params.id)) return res.status(404).json({ msg: "Booking not found" });
 
+    if (await eventCancelled(req.params.id)) {
+      await expireHold({ _id: req.params.id, user: req.user.id });
+      return res.status(410).json({ msg: "This event was cancelled by the organizer" });
+    }
+
     // ATOMIC: only a hold that is still yours and still valid can be confirmed
     const confirmed = await Booking.findOneAndUpdate(
       { _id: req.params.id, user: req.user.id, status: "held", expiresAt: { $gt: new Date() } },
@@ -258,7 +306,7 @@ exports.getMyBookings = async (req, res) => {
       $or: [{ status: { $in: ["confirmed", "cancelled"] } }, { status: "held", expiresAt: { $gt: new Date() } }],
     })
       .sort({ createdAt: -1 })
-      .populate("event", "title venue date seatingType category imageUrl")
+      .populate("event", "title venue date seatingType category imageUrl status")
       .populate("seats", "row number")
       .lean();
     for (const b of bookings) b.quantity = b.quantity || b.seats.length;
@@ -284,28 +332,9 @@ exports.cancelBooking = async (req, res) => {
       return res.status(400).json({ msg: "This ticket has already been used at the entrance" });
     }
 
-    // ATOMIC: only one cancel request can flip confirmed -> cancelled
-    const cancelled = await Booking.findOneAndUpdate(
-      { _id: booking._id, status: "confirmed", checkedInAt: null },
-      { status: "cancelled" },
-      { returnDocument: "after" }
-    );
-    if (!cancelled) return res.status(400).json({ msg: "This booking can't be cancelled" });
-
-    await freeBooking(booking);
-
-    // Paid online? Give the money back.
-    let refund = null;
-    const payment = await Payment.findOne({ booking: booking._id, status: "paid" });
-    if (payment) {
-      refund = await refundPayment(payment);
-      await Booking.updateOne(
-        { _id: booking._id },
-        refund.ok
-          ? { "payment.status": "refunded", "payment.refundId": refund.refundId, "payment.refundedAt": new Date() }
-          : { "payment.status": "refund_failed" }
-      );
-    }
+    const result = await cancelConfirmed(booking, { by: "user", filter: { checkedInAt: null } });
+    if (!result) return res.status(400).json({ msg: "This booking can't be cancelled" });
+    const { refund } = result;
 
     notify.bookingCancelled(booking._id, refund);
     const fresh = await Booking.findById(booking._id).lean();

@@ -15,6 +15,9 @@ const bookingSchema = new mongoose.Schema(
     confirmedAt: Date,
     attendee: { name: String, email: String, phone: String },
     checkedInAt: Date,      // set when the QR code is scanned at the door
+    cancelledAt: Date,
+    cancelledBy: { type: String, enum: ["user", "organizer"] },
+    cancelReason: String,   // shown to the ticket holder when the organizer cancels the event
 
     // Summary of how this booking was paid (details of each attempt are in Payment)
     payment: {
@@ -31,5 +34,6 @@ const bookingSchema = new mongoose.Schema(
 );
 
 bookingSchema.index({ status: 1, expiresAt: 1 });
+bookingSchema.index({ event: 1, status: 1 });
 
 module.exports = mongoose.model("Booking", bookingSchema);

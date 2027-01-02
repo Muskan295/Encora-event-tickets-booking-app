@@ -56,10 +56,10 @@ export default function Organizer() {
   };
 
   const stats = (events || []).reduce(
-    (a, ev) => ({
+    (a, ev) => ev.status === "cancelled" ? a : ({
       upcoming: a.upcoming + (new Date(ev.date) >= new Date() ? 1 : 0),
-      sold: a.sold + ev.soldTickets,
-      revenue: a.revenue + ev.soldTickets * ev.price,
+      sold: a.sold + (ev.confirmedTickets || 0),
+      revenue: a.revenue + (ev.revenue || 0),
       cap: a.cap + ev.totalTickets,
     }),
     { upcoming: 0, sold: 0, revenue: 0, cap: 0 }
@@ -72,7 +72,7 @@ export default function Organizer() {
     <div className="page">
       <div className="page-head">
         <h1>Organizer dashboard</h1>
-        <p className="muted">Create events and keep an eye on ticket sales.</p>
+        <p className="muted">Create events and keep an eye on ticket sales. Open an event to edit it, pause sales, see who's coming or cancel it.</p>
         <Link to="/organizer/check-in" className="btn btn-dark"><Icon name="ticket" /> Check in guests</Link>
       </div>
 
@@ -162,13 +162,15 @@ export default function Organizer() {
               const pct = ev.totalTickets ? Math.round((ev.soldTickets / ev.totalTickets) * 100) : 0;
               const past = new Date(ev.date) < new Date();
               return (
-                <Link to={`/events/${ev._id}`} key={ev._id} className="card org-event">
+                <Link to={`/organizer/events/${ev._id}`} key={ev._id} className={`card org-event ${ev.status === "cancelled" ? "org-event-cancelled" : ""}`}>
                   <Cover ev={ev} className="org-cover" />
                   <div className="org-event-top">
                     <h4>{ev.title}</h4>
                     <span className="tags">
                       <span className="badge badge-muted">{ev.seatingType === "general" ? "Capacity" : "Seat map"}</span>
-                      {past && <span className="badge badge-muted">Past</span>}
+                      {ev.status === "cancelled" ? <span className="badge badge-cancelled">Cancelled</span>
+                        : past ? <span className="badge badge-muted">Past</span>
+                        : ev.salesOpen === false ? <span className="badge badge-held">Sales paused</span> : null}
                     </span>
                   </div>
                   <ul className="meta">
@@ -178,7 +180,7 @@ export default function Organizer() {
                   <div className="progress"><div style={{ width: `${pct}%` }} /></div>
                   <div className="summary-row small">
                     <span>{ev.soldTickets.toLocaleString()} / {ev.totalTickets.toLocaleString()} sold ({pct}%)</span>
-                    <strong>{formatPrice(ev.soldTickets * ev.price)}</strong>
+                    <strong>{formatPrice(ev.revenue || 0)}</strong>
                   </div>
                 </Link>
               );
