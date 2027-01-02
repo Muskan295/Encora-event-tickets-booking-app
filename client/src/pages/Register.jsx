@@ -5,8 +5,10 @@ import Icon from "../components/Icon.jsx";
 import Ticket from "../components/Ticket.jsx";
 import OrganizerFields, { emptyApplication } from "../components/OrganizerFields.jsx";
 import PasswordField, { passwordOk } from "../components/PasswordField.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 export default function Register() {
+  usePageTitle("Create an account");
   const { register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();

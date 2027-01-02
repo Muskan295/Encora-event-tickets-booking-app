@@ -4,6 +4,7 @@ import { api, CATEGORIES, formatDay, formatPrice, formatTime } from "../api.js";
 import Cover from "../components/Cover.jsx";
 import Icon from "../components/Icon.jsx";
 import { Skeletons } from "../components/Ticket.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 const empty = {
   title: "", description: "", venue: "", date: "", price: "", category: "Music", imageUrl: "",
@@ -11,6 +12,7 @@ const empty = {
 };
 
 export default function Organizer() {
+  usePageTitle("Organizer dashboard");
   const [events, setEvents] = useState(null);
   const [form, setForm] = useState(empty);
   const [error, setError] = useState("");

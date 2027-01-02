@@ -3,8 +3,10 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
 import Icon from "../components/Icon.jsx";
 import Ticket from "../components/Ticket.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 export default function Login() {
+  usePageTitle("Log in");
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();

@@ -3,8 +3,10 @@ import { useAuth } from "../auth.jsx";
 import { api } from "../api.js";
 import Ticket from "../components/Ticket.jsx";
 import PasswordField, { passwordOk } from "../components/PasswordField.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 export default function Account() {
+  usePageTitle("Your account");
   const { user } = useAuth();
   return (
     <div className="page account-page">

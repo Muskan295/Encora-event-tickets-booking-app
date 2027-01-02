@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, bookingCode, formatTime } from "../api.js";
 import Icon from "../components/Icon.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 // Organizers scan tickets here. Works with a phone camera (where the browser
 // supports it) or any barcode scanner / app that types the code into the box.
 export default function CheckIn() {
+  usePageTitle("Scan tickets");
   const [token, setToken] = useState("");
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);

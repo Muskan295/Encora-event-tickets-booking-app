@@ -4,8 +4,10 @@ import { api, formatDate } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import Icon from "../components/Icon.jsx";
 import OrganizerFields, { emptyApplication } from "../components/OrganizerFields.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 export default function BecomeOrganizer() {
+  usePageTitle("Sell tickets");
   const { user, setUser, refresh } = useAuth();
   const [application, setApplication] = useState(emptyApplication);
   const [error, setError] = useState("");

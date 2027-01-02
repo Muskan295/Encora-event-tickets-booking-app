@@ -6,10 +6,12 @@ import Cover from "../components/Cover.jsx";
 import Icon from "../components/Icon.jsx";
 import Ticket, { Skeletons } from "../components/Ticket.jsx";
 import MockPaymentModal from "../components/MockPaymentModal.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 const seatSort = (a, b) => a.localeCompare(b, undefined, { numeric: true });
 
 export default function Checkout() {
+  usePageTitle("Checkout");
   const { id } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();

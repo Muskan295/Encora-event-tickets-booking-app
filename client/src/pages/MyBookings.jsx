@@ -3,8 +3,10 @@ import { Link } from "react-router-dom";
 import { api, bookingCode, formatDay, formatPrice, formatTime } from "../api.js";
 import Icon from "../components/Icon.jsx";
 import Ticket, { Skeletons } from "../components/Ticket.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 export default function MyBookings() {
+  usePageTitle("My tickets");
   const [bookings, setBookings] = useState(null);
   const [error, setError] = useState("");
   const [cancelling, setCancelling] = useState(null);

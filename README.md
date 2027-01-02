@@ -110,6 +110,23 @@ npm run make-admin -- you@example.com
 
 Log out and back in (or refresh) and you'll see the **Admin** link.
 
+### Sample events (optional)
+
+To fill the site with 14 sample events (with photos, dates starting this weekend),
+pick an organizer account and in the `server` folder run:
+
+```
+npm run seed-demo -- organizer@example.com
+```
+
+Run it again to refresh the dates. To take them away again:
+
+```
+npm run seed-demo -- organizer@example.com --remove
+```
+
+Sample events that already have bookings are kept when removing.
+
 ## Setup
 
 1. Server config: copy `server/.env.example` to `server/.env` and fill in

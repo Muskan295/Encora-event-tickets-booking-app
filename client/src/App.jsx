@@ -22,6 +22,8 @@ import VerifyEmail from "./pages/VerifyEmail.jsx";
 import VerifyBanner from "./components/VerifyBanner.jsx";
 import Account from "./pages/Account.jsx";
 import OrganizerEvent from "./pages/OrganizerEvent.jsx";
+import { About, Contact, Faq, Terms, Privacy, Refunds } from "./pages/Info.jsx";
+import usePageTitle from "./usePageTitle.js";
 
 // Sends logged-out users to /login and remembers where they were going.
 // `role` limits a page to organizers or admins.
@@ -66,6 +68,12 @@ export default function App() {
           <Route path="/organizer/events/:id" element={<RequireAuth role="organizer"><OrganizerEvent /></RequireAuth>} />
           <Route path="/organizer" element={<RequireAuth role="organizer"><Organizer /></RequireAuth>} />
           <Route path="/admin" element={<RequireAuth role="admin"><Admin /></RequireAuth>} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/faq" element={<Faq />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/refunds" element={<Refunds />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
@@ -75,6 +83,7 @@ export default function App() {
 }
 
 function NotFound() {
+  usePageTitle("Page not found");
   return (
     <div className="page not-found">
       <Ticket stub={<span className="stub-day">404</span>}>

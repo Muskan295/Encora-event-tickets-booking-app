@@ -3,8 +3,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
 import { api } from "../api.js";
 import Ticket from "../components/Ticket.jsx";
+import usePageTitle from "../usePageTitle.js";
 
 export default function VerifyEmail() {
+  usePageTitle("Confirm your email");
   const [params] = useSearchParams();
   const { user, setUser, loading } = useAuth();
   const [state, setState] = useState({ status: "working", msg: "" });
