@@ -88,7 +88,7 @@ export function Terms() {
       <h2>Your account</h2>
       <ul>
         <li>Give your real name and an email address you can read. Keep your password to yourself.</li>
-        <li>You are responsible for bookings made from your account. If you think someone else has used it, change your password and log out of all devices from Your account.</li>
+        <li>You are responsible for bookings made from your account. If you think someone else has used it, change your password and log out of all devices from Settings.</li>
       </ul>
       <h2>Buying tickets</h2>
       <ul>
@@ -120,7 +120,7 @@ export function Privacy() {
       <p>This explains what we collect when you use {BRAND}, why, and what you can do about it.</p>
       <h2>What we collect</h2>
       <ul>
-        <li><b>Account details:</b> your name, email address and a scrambled (hashed) copy of your password. We never store your password itself.</li>
+        <li><b>Account details:</b> your name, email address and a scrambled (hashed) copy of your password. We never store your password itself. If you add them in Settings, also your phone number and home city.</li>
         <li><b>Bookings:</b> which events you booked, your seats, and the attendee name, email and phone you enter at checkout.</li>
         <li><b>Payments:</b> the amount and a payment reference from our payment provider. Card and bank details go straight to the provider; we never see or store them.</li>
         <li><b>Organizer applications:</b> what you tell us about the events you run.</li>
@@ -134,7 +134,7 @@ export function Privacy() {
       <h2>Cookies and storage</h2>
       <p>We store a login token in your browser so you stay logged in. We don't use tracking or advertising cookies.</p>
       <h2>Your choices</h2>
-      <p>You can change your name and password from Your account. To get a copy of your data or have your account deleted, write to <Mail />.</p>
+      <p>You can change your name, phone, city and password from Settings. To get a copy of your data or have your account deleted, write to <Mail />.</p>
     </InfoPage>
   );
 }

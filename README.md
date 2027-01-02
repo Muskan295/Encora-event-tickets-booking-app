@@ -77,8 +77,9 @@ link is stored. Resetting a password logs out every other device.
 - **Rate limits** per visitor: 20 logins per 15 minutes, 10 sign-ups an hour, 5 reset requests per
   15 minutes, and 3 reset emails an hour to any one address. They're kept in memory, which is fine
   for one server.
-- **Account page** (click your name): change your name, change your password, or log out of every
-  other device. Changing or resetting the password also logs out every other device.
+- **Settings** (click your name, `/settings`): change your name, save a phone number and home
+  city, change your password, or log out of every other device. The saved phone fills in checkout
+  (and checkout can save a new one), and the home page shows "Coming up in <your city>" first. Changing or resetting the password also logs out every other device.
 - Security headers (helmet). In production, only `CLIENT_URL` (or `CORS_ORIGIN`, comma-separated)
   may call the API from a browser, and the server refuses to start if `JWT_SECRET` is shorter than 32 characters.
 - When hosting behind a proxy (Render, Railway...), set `TRUST_PROXY=1` so rate limits see each visitor's real IP.
@@ -159,12 +160,12 @@ The client forwards `/api` requests to `http://localhost:5000`
 | --- | --- | --- | --- |
 | POST | `/api/auth/register` | – | Sign up (add `applyAsOrganizer`, `organization`, `phone`, `message` to apply) |
 | POST | `/api/auth/login` | – | Log in, returns a JWT (`423` while locked after 5 wrong passwords) |
-| GET | `/api/auth/me` | user | Current user, incl. organizer application status and `emailVerified` |
+| GET | `/api/auth/me` | user | Current user, incl. `phone`, `city`, organizer application status and `emailVerified` |
 | POST | `/api/auth/verify-email` | – | `{ token }` from the sign-up email; confirms the email |
 | POST | `/api/auth/resend-verification` | user | Send a new confirmation link (at most one a minute) |
 | POST | `/api/auth/forgot-password` | – | `{ email }`; emails a reset link (same answer whether or not the account exists) |
 | POST | `/api/auth/reset-password` | – | `{ token, password }`; sets the new password, logs out other devices, unlocks the account, returns a JWT |
-| PATCH | `/api/auth/me` | user | `{ name }` |
+| PATCH | `/api/auth/me` | user | Any of `{ name, phone, city }`; an empty phone or city clears it |
 | POST | `/api/auth/change-password` | user | `{ currentPassword, newPassword }`; logs out other devices, returns a new JWT |
 | POST | `/api/auth/logout-all` | user | Logs out every other device, returns a new JWT for this one |
 | POST | `/api/auth/organizer-request` | user | Apply to be an organizer `{ organization, phone, message }` |

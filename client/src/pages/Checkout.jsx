@@ -13,11 +13,14 @@ const seatSort = (a, b) => a.localeCompare(b, undefined, { numeric: true });
 export default function Checkout() {
   usePageTitle("Checkout");
   const { id } = useParams();
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const navigate = useNavigate();
   const [booking, setBooking] = useState(null);
   const [error, setError] = useState("");
-  const [form, setForm] = useState({ name: user?.name || "", email: user?.email || "", phone: "" });
+  const [form, setForm] = useState({ name: user?.name || "", email: user?.email || "", phone: user?.phone || "" });
+  // Offer to keep a phone number typed here, ticked if there isn't one saved yet
+  const [savePhone, setSavePhone] = useState(!user?.phone);
+  const newPhone = form.phone.trim() && form.phone.trim() !== (user?.phone || "");
   const [busy, setBusy] = useState(false);
   const [left, setLeft] = useState(null); // ms until the hold runs out
   const [order, setOrder] = useState(null);       // open payment order -> shows the payment popup
@@ -59,6 +62,10 @@ export default function Checkout() {
     setError("");
     try {
       const res = await api(`/bookings/${id}/pay`, { method: "POST", body: form });
+      if (newPhone && savePhone) {
+        // Best effort: a bad number here shouldn't get in the way of the booking
+        api("/auth/me", { method: "PATCH", body: { phone: form.phone } }).then(setUser).catch(() => {});
+      }
       if (res.free) return navigate(`/tickets/${res.bookingId}?new=1`, { replace: true });
       setOrder(res);
     } catch (err) {
@@ -161,6 +168,12 @@ export default function Checkout() {
             <label>Email<input type="email" value={form.email} onChange={set("email")} required autoComplete="email" /></label>
             <label>Phone (optional)<input type="tel" value={form.phone} onChange={set("phone")} maxLength={30} autoComplete="tel" /></label>
           </div>
+          {newPhone && (
+            <label className="check-label save-phone">
+              <input type="checkbox" checked={savePhone} onChange={(e) => setSavePhone(e.target.checked)} />
+              {user?.phone ? "Use this number from now on" : "Save this number for next time"}
+            </label>
+          )}
           <div className="pay-note">
             <Icon name="ticket" />
             <p>

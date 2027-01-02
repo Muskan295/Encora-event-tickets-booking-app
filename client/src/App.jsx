@@ -59,7 +59,8 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/verify-email" element={<VerifyEmail />} />
-          <Route path="/account" element={<RequireAuth><Account /></RequireAuth>} />
+          <Route path="/settings" element={<RequireAuth><Account /></RequireAuth>} />
+          <Route path="/account" element={<Navigate to="/settings" replace />} />
           <Route path="/bookings" element={<RequireAuth><MyBookings /></RequireAuth>} />
           <Route path="/checkout/:id" element={<RequireAuth><Checkout /></RequireAuth>} />
           <Route path="/tickets/:id" element={<RequireAuth><TicketView /></RequireAuth>} />

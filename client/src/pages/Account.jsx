@@ -4,15 +4,18 @@ import { api } from "../api.js";
 import Ticket from "../components/Ticket.jsx";
 import PasswordField, { passwordOk } from "../components/PasswordField.jsx";
 import usePageTitle from "../usePageTitle.js";
+import { CITY_SUGGESTIONS } from "../cities.js";
 
 export default function Account() {
-  usePageTitle("Your account");
+  usePageTitle("Settings");
   const { user } = useAuth();
   return (
     <div className="page account-page">
       <header className="page-head">
-        <h1>Your account</h1>
-        <p className="muted">{user.email}{user.emailVerified ? " · confirmed" : " · not confirmed yet"}</p>
+        <h1>Settings</h1>
+        <p className="muted">
+          Logged in as {user.email}. {user.emailVerified ? "Your email is confirmed." : "Your email isn't confirmed yet."}
+        </p>
       </header>
       <div className="account-grid">
         <ProfileCard />
@@ -45,27 +48,47 @@ function Status({ state }) {
 
 function ProfileCard() {
   const { user, setUser } = useAuth();
-  const [name, setName] = useState(user.name);
+  const [form, setForm] = useState({ name: user.name, phone: user.phone || "", city: user.city || "" });
   const [state, run] = useSubmit();
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const changed = ["name", "phone", "city"].some((k) => form[k].trim() !== (user[k] || ""));
   const submit = (e) => {
     e.preventDefault();
-    run(async () => setUser(await api("/auth/me", { method: "PATCH", body: { name } })), "Saved.");
+    run(async () => {
+      const saved = await api("/auth/me", { method: "PATCH", body: form });
+      setUser(saved);
+      setForm({ name: saved.name, phone: saved.phone, city: saved.city });
+    }, "Saved.");
   };
   return (
     <Ticket as="form" vertical className="account-card" onSubmit={submit}>
       <h2>Profile</h2>
+      <p className="muted small">We fill these in for you at checkout, so booking takes seconds.</p>
       <Status state={state} />
       <label>
         Name
-        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} autoComplete="name" />
+        <input value={form.name} onChange={set("name")} required maxLength={100} autoComplete="name" />
+      </label>
+      <label>
+        Phone
+        <input type="tel" value={form.phone} onChange={set("phone")} maxLength={30} autoComplete="tel"
+          placeholder="e.g. 98765 43210" />
+        <span className="hint">Optional. Organizers may use it to reach you about an event you've booked.</span>
+      </label>
+      <label>
+        Home city
+        <input value={form.city} onChange={set("city")} maxLength={60} list="city-list" autoComplete="address-level2"
+          placeholder="e.g. Pune" />
+        <datalist id="city-list">{CITY_SUGGESTIONS.map((c) => <option key={c} value={c} />)}</datalist>
+        <span className="hint">Optional. Events in your city show first on the home page.</span>
       </label>
       <label>
         Email
         <input value={user.email} disabled />
         <span className="hint">Changing your email isn't possible yet.</span>
       </label>
-      <button className="btn btn-dark" disabled={state.busy || name.trim() === user.name}>
-        {state.busy ? "Saving…" : "Save"}
+      <button className="btn btn-dark" disabled={state.busy || !changed}>
+        {state.busy ? "Saving…" : "Save changes"}
       </button>
     </Ticket>
   );
