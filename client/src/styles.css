@@ -687,3 +687,21 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--i
 .paymethod > span { display: flex; flex-direction: column; }
 .paymethod input { width: auto; accent-color: var(--ink); }
 .paymethod.active { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+
+/* ---- Forgot / reset password, verify email ---- */
+.auth-page-single { grid-template-columns: 1fr; justify-items: center; max-width: 520px; }
+.auth-page-single .auth-card { justify-self: center; }
+.label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.label-row a { font-weight: 500; }
+
+.verify-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  max-width: 1200px; margin: 12px auto 0; padding: 12px 16px;
+  background: var(--marquee-soft); border-left: 4px solid var(--marquee-deep); border-radius: 12px;
+  font-size: var(--t-sm);
+}
+.verify-banner + main { margin-top: 0; }
+.verify-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .verify-banner { margin: 8px 12px 0; }
+}

@@ -5,6 +5,7 @@ const Event = require("../models/Event");
 const Seat = require("../models/Seat");
 const Payment = require("../models/Payment");
 const { refundPayment } = require("./paymentController");
+const notify = require("../mail/notify");
 
 const MAX_PER_BOOKING = 10;
 const HOLD_MINUTES = 10;
@@ -49,6 +50,8 @@ async function expireHold(filter) {
 }
 
 // Runs every few seconds from server.js
+exports.ticketToken = ticketToken;
+
 exports.releaseExpiredHolds = async () => {
   const stale = await Booking.find({ status: "held", expiresAt: { $lte: new Date() } }).select("_id").lean();
   for (const { _id } of stale) await expireHold({ _id, expiresAt: { $lte: new Date() } });
@@ -228,6 +231,7 @@ exports.confirmBooking = async (req, res) => {
       if (b.status === "confirmed") return res.status(409).json({ msg: "This booking is already confirmed" });
       return res.status(410).json({ msg: "Your 10 minutes ran out, so the seats were released. Please pick them again." });
     }
+    notify.bookingConfirmed(confirmed._id, ticketToken(confirmed._id));
     const full = await ownBooking(req, res);
     if (full) res.json(publicBooking(full));
   } catch (err) {
@@ -303,6 +307,7 @@ exports.cancelBooking = async (req, res) => {
       );
     }
 
+    notify.bookingCancelled(booking._id, refund);
     const fresh = await Booking.findById(booking._id).lean();
     res.json({ ...fresh, refund });
   } catch (err) {

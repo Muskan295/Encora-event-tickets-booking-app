@@ -3,9 +3,9 @@ const {
   createBooking, getMyBookings, getBooking, confirmBooking, releaseBooking, cancelBooking, checkIn,
 } = require("../controllers/bookingController");
 const { startPayment, verifyPayment, paymentFailed } = require("../controllers/paymentController");
-const { protect, organizerOnly } = require("../middleware/authMiddleware");
+const { protect, organizerOnly, verifiedOnly } = require("../middleware/authMiddleware");
 
-router.post("/", protect, createBooking);                        // start checkout (holds seats)
+router.post("/", protect, verifiedOnly, createBooking);          // start checkout (holds seats)
 router.get("/my", protect, getMyBookings);
 router.post("/check-in", protect, organizerOnly, checkIn);       // scan a ticket at the door
 router.get("/:id", protect, getBooking);

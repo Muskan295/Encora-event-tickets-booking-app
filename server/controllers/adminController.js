@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const User = require("../models/User");
+const notify = require("../mail/notify");
 
 // GET /api/admin/organizer-requests?status=pending|approved|rejected
 exports.listRequests = async (req, res) => {
@@ -43,6 +44,7 @@ exports.reviewRequest = async (req, res) => {
     ).select("name email role organizerRequest");
 
     if (!user) return res.status(404).json({ msg: "No pending application for this user" });
+    notify.organizerDecision(user, action === "approve");
     res.json(user);
   } catch (err) {
     res.status(500).json({ msg: "Server error", error: err.message });

@@ -21,8 +21,22 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true }, // stored hashed
     role: { type: String, enum: ["user", "organizer", "admin"], default: "user" },
     organizerRequest: { type: organizerRequestSchema, default: () => ({}) },
+
+    // New accounts start at false and must click the link in their email.
+    // No default on purpose: accounts made before this existed have no value
+    // and count as verified, so nobody who already signed up gets locked out.
+    emailVerified: Boolean,
+    passwordChangedAt: Date, // tokens issued before this stop working
+
+    // One-time links. Only a SHA-256 hash of the token is stored, so someone
+    // who reads the database still can't use a link.
+    verifyToken: { hash: String, expiresAt: Date, sentAt: Date },
+    resetToken: { hash: String, expiresAt: Date, sentAt: Date },
   },
   { timestamps: true }
 );
+
+userSchema.index({ "verifyToken.hash": 1 }, { sparse: true });
+userSchema.index({ "resetToken.hash": 1 }, { sparse: true });
 
 module.exports = mongoose.model("User", userSchema);

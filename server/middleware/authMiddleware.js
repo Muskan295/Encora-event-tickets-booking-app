@@ -16,9 +16,13 @@ exports.protect = async (req, res, next) => {
     return res.status(401).json({ msg: "Invalid or expired token" });
   }
   try {
-    const user = await User.findById(payload.id).select("role");
+    const user = await User.findById(payload.id).select("role emailVerified passwordChangedAt");
     if (!user) return res.status(401).json({ msg: "Account no longer exists" });
-    req.user = { id: String(user._id), role: user.role };
+    // Changing the password logs out every token made before the change
+    if (user.passwordChangedAt && payload.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
+      return res.status(401).json({ msg: "Your password was changed. Please log in again." });
+    }
+    req.user = { id: String(user._id), role: user.role, emailVerified: user.emailVerified !== false };
     next();
   } catch (err) {
     res.status(500).json({ msg: "Server error", error: err.message });
@@ -37,6 +41,17 @@ exports.organizerOnly = (req, res, next) => {
 exports.adminOnly = (req, res, next) => {
   if (req.user.role !== "admin") {
     return res.status(403).json({ msg: "Admins only" });
+  }
+  next();
+};
+
+// Booking needs a confirmed email, so tickets and receipts reach a real inbox
+exports.verifiedOnly = (req, res, next) => {
+  if (!req.user.emailVerified) {
+    return res.status(403).json({
+      msg: "Please confirm your email before booking. We sent you a link when you signed up.",
+      code: "EMAIL_NOT_VERIFIED",
+    });
   }
   next();
 };

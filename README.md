@@ -22,6 +22,8 @@ Event ticket booking platform with a live seat map (MERN stack).
 - Online payment (currently a **demo gateway**, no real money; see "Payments" below). Free events skip payment.
   Cancelling a paid booking refunds it automatically; a payment that finishes after the 10-minute hold ran out is refunded too
 - Organizer access is approved by the site admin (see below)
+- Emails: ticket with QR code on booking, cancellation and refund notice, email confirmation at
+  sign-up (needed before booking), forgot/reset password, organizer approved/rejected (see "Emails")
 
 ## Payments
 
@@ -39,6 +41,25 @@ The demo follows Razorpay's real flow, so switching later is small:
 To switch to Razorpay: add `server/payments/razorpay.js` with `createOrder`, `verifySignature` and `refund`
 (using the `razorpay` npm package), put `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` in `.env`, set
 `PAYMENT_PROVIDER=razorpay`, and open Razorpay's checkout popup in `Checkout.jsx` instead of `MockPaymentModal`.
+
+## Emails
+
+The server sends email with Nodemailer. Where it goes depends on `server/.env`:
+
+- **`SMTP_HOST` empty (while developing):** emails go to a free [Ethereal](https://ethereal.email)
+  test inbox. Nothing is really delivered. For each email the server prints a line like
+  `[mail] "Confirm your email for Encora" to you@x.com: https://ethereal.email/message/...`;
+  open that link to see the email and click its buttons.
+- **`MAIL_TRANSPORT=console`:** no internet needed; the email text (with its links) is printed in the server terminal.
+- **Live site:** sign up with an email service such as Brevo or Resend, and put its SMTP details in
+  `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, plus `MAIL_FROM` and `CLIENT_URL`
+  (the site's address, used for links in emails).
+
+A failed email never breaks a booking or sign-up; it's only logged.
+
+Accounts created before email confirmation existed count as confirmed, so nobody gets locked out.
+Links in emails are single-use and expire (confirm: 24 hours, reset: 30 minutes); only a hash of each
+link is stored. Resetting a password logs out every other device.
 
 ## Roles
 
@@ -99,7 +120,11 @@ The client forwards `/api` requests to `http://localhost:5000`
 | --- | --- | --- | --- |
 | POST | `/api/auth/register` | – | Sign up (add `applyAsOrganizer`, `organization`, `phone`, `message` to apply) |
 | POST | `/api/auth/login` | – | Log in, returns a JWT |
-| GET | `/api/auth/me` | user | Current user, incl. organizer application status |
+| GET | `/api/auth/me` | user | Current user, incl. organizer application status and `emailVerified` |
+| POST | `/api/auth/verify-email` | – | `{ token }` from the sign-up email; confirms the email |
+| POST | `/api/auth/resend-verification` | user | Send a new confirmation link (at most one a minute) |
+| POST | `/api/auth/forgot-password` | – | `{ email }`; emails a reset link (same answer whether or not the account exists) |
+| POST | `/api/auth/reset-password` | – | `{ token, password }`; sets the new password, logs out other devices, returns a JWT |
 | POST | `/api/auth/organizer-request` | user | Apply to be an organizer `{ organization, phone, message }` |
 | GET | `/api/admin/organizer-requests?status=pending` | admin | List applications (`pending`/`approved`/`rejected`) |
 | PATCH | `/api/admin/organizer-requests/:userId` | admin | `{ action: "approve" \| "reject", note }` |
@@ -107,7 +132,7 @@ The client forwards `/api` requests to `http://localhost:5000`
 | GET | `/api/events/:id` | – | Event (+ all seats for a seat-map event) |
 | POST | `/api/events` | organizer | Create event: `seatingType: "seated"` with `rows`, `seatsPerRow`, or `"general"` with `capacity`; optional `category`, `imageUrl` |
 | GET | `/api/events/organizer/mine` | organizer | Your events with sales |
-| POST | `/api/bookings` | user | Start checkout: holds `{ eventId, seatIds }` (seat map) or `{ eventId, quantity }` (capacity) for 10 minutes |
+| POST | `/api/bookings` | user (email confirmed) | Start checkout: holds `{ eventId, seatIds }` (seat map) or `{ eventId, quantity }` (capacity) for 10 minutes |
 | GET | `/api/bookings/my` | user | Your bookings (confirmed, cancelled, and checkouts still in progress) |
 | GET | `/api/bookings/:id` | user | One of your bookings; includes `ticketToken` (the QR code value) once confirmed |
 | POST | `/api/bookings/:id/pay` | user | Attendee details `{ name, email, phone }` → payment order `{ provider, orderId, amount }`; free events are confirmed right away (`{ free: true }`); `410` if the hold ran out |

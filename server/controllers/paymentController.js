@@ -2,6 +2,10 @@ const mongoose = require("mongoose");
 const Booking = require("../models/Booking");
 const Payment = require("../models/Payment");
 const gateway = require("../payments");
+const notify = require("../mail/notify");
+
+// bookingController also loads this file, so read it lazily to avoid a require loop
+const ticketToken = (id) => require("./bookingController").ticketToken(id);
 
 const isId = (id) => mongoose.Types.ObjectId.isValid(id);
 const toPaise = (rupees) => Math.round(rupees * 100);
@@ -63,6 +67,7 @@ exports.startPayment = async (req, res) => {
     if (booking.total <= 0) {
       const done = await confirmHold(booking._id, req.user.id, { status: "free" });
       if (!done) return holdProblem(res, booking._id, req.user.id);
+      notify.bookingConfirmed(done._id, ticketToken(done._id));
       return res.json({ free: true, bookingId: done._id });
     }
 
@@ -133,6 +138,7 @@ exports.verifyPayment = async (req, res) => {
       });
     }
 
+    notify.bookingConfirmed(confirmed._id, ticketToken(confirmed._id));
     res.json({ confirmed: true, bookingId: confirmed._id });
   } catch (err) {
     res.status(500).json({ msg: "Server error", error: err.message });

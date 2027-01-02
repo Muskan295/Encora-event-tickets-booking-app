@@ -48,7 +48,7 @@ export default function Login() {
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
         </label>
         <label>
-          Password
+          <span className="label-row">Password <Link to="/forgot-password" className="small">Forgot password?</Link></span>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
         </label>
         <button className="btn btn-dark btn-block" disabled={busy}>
